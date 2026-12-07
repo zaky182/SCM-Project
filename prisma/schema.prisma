@@ -631,3 +631,15 @@ model CoreReturn {
   @@index([status])
   @@index([workOrderId])
 }
+
+model CompanyProfile {
+  id          String   @id @default("default")
+  companyName String   @default("PT HML OPERASIONAL SITE")
+  tagline     String?  @default("Plant Maintenance & Supply Chain Management")
+  address     String?  @default("Alamat Site / Kantor belum diatur")
+  phone       String?
+  email       String?
+  logoUrl     String   @default("/company-logo.png")
+  poTerms     String?  @default("1. Barang yang dikirim harus sesuai spesifikasi Part Number pada PO.\n2. Cantumkan Nomor PO pada Surat Jalan dan Invoice.\n3. Barang rusak/tidak sesuai akan dikembalikan atas biaya vendor.")
+  updatedAt   DateTime @updatedAt
+}

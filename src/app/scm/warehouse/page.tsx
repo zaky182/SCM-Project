@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface PartOption {
@@ -55,9 +56,12 @@ export default function WarehousePage() {
   const [workOrders, setWorkOrders] = useState<WoOption[]>([]);
   const [mrs, setMrs] = useState<MrRow[]>([]);
   const [openPos, setOpenPos] = useState<OpenPoRow[]>([]);
+  const [recentGis, setRecentGis] = useState<Array<{ id: string; giNumber: string; issuedAt: string; receivedBy: string; workOrder: { woNumber: string } }>>([]);
+  const [recentGrs, setRecentGrs] = useState<Array<{ id: string; grNumber: string; receivedAt: string; supplierName: string }>>([]);
+  const [recentRets, setRecentRets] = useState<Array<{ id: string; returnNumber: string; returnedAt: string; workOrder: { woNumber: string } }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string; printHref?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [scanCode, setScanCode] = useState("");
@@ -97,17 +101,23 @@ export default function WarehousePage() {
     setLoading(true);
     setError(null);
     try {
-      const [pRes, woRes, mrRes, poRes] = await Promise.all([
+      const [pRes, woRes, mrRes, poRes, giRes, grRes, rtRes] = await Promise.all([
         fetch("/api/parts", { cache: "no-store" }),
         fetch("/api/work-orders", { cache: "no-store" }),
         fetch("/api/material-requests", { cache: "no-store" }),
         fetch("/api/procurement/po", { cache: "no-store" }),
+        fetch("/api/goods-issue", { cache: "no-store" }),
+        fetch("/api/goods-receipt", { cache: "no-store" }),
+        fetch("/api/material-returns", { cache: "no-store" }),
       ]);
-      const [pJson, woJson, mrJson, poJson] = await Promise.all([
+      const [pJson, woJson, mrJson, poJson, giJson, grJson, rtJson] = await Promise.all([
         pRes.json(),
         woRes.json(),
         mrRes.json(),
         poRes.json(),
+        giRes.json(),
+        grRes.json(),
+        rtRes.json(),
       ]);
       if (!pRes.ok) throw new Error(pJson.error || "Gagal memuat data gudang.");
       setParts(pJson.data);
@@ -122,6 +132,9 @@ export default function WarehousePage() {
           poJson.data.filter((po: OpenPoRow) => po.status === "ISSUED" || po.status === "PARTIALLY_RECEIVED")
         );
       }
+      if (giRes.ok) setRecentGis(giJson.data.slice(0, 8));
+      if (grRes.ok) setRecentGrs(grJson.data.slice(0, 8));
+      if (rtRes.ok) setRecentRets(rtJson.data.slice(0, 8));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally {
@@ -206,7 +219,11 @@ export default function WarehousePage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan Goods Receipt.");
-      setFeedback({ type: "ok", text: `Goods Receipt ${json.data.grNumber} berhasil dicatat dan stok bertambah.` });
+      setFeedback({
+        type: "ok",
+        text: `Goods Receipt ${json.data.grNumber} berhasil dicatat dan stok bertambah.`,
+        printHref: `/print/gr/${json.data.id}`,
+      });
       setGrForm({ poId: "", poItemId: "", supplierName: "", referenceNo: "", receivedBy: "", partId: "", qtyReceived: "1", notes: "" });
       await loadData();
     } catch (err) {
@@ -241,7 +258,11 @@ export default function WarehousePage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal mengeluarkan barang (GI).");
-      setFeedback({ type: "ok", text: `Goods Issue ${json.data.giNumber} selesai. Kartu stok dan status WO diperbarui.` });
+      setFeedback({
+        type: "ok",
+        text: `Goods Issue ${json.data.giNumber} selesai. Kartu stok dan status WO diperbarui.`,
+        printHref: `/print/gi/${json.data.id}`,
+      });
       setGiForm({ workOrderId: "", mrId: "", mrItemId: "", partId: "", qtyIssued: "1", issuedBy: "", receivedBy: "", notes: "" });
       await loadData();
     } catch (err) {
@@ -266,7 +287,11 @@ export default function WarehousePage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal mencatat retur part.");
-      setFeedback({ type: "ok", text: `Retur ${json.data.returnNumber} dicatat. Stok dikembalikan ke gudang.` });
+      setFeedback({
+        type: "ok",
+        text: `Retur ${json.data.returnNumber} dicatat. Stok dikembalikan ke gudang.`,
+        printHref: `/print/return/${json.data.id}`,
+      });
       setRetForm({ workOrderId: "", partId: "", qtyReturned: "1", reason: "", returnedBy: "", receivedBy: "" });
       await loadData();
     } catch (err) {
@@ -303,13 +328,21 @@ export default function WarehousePage() {
 
       {feedback && (
         <div
-          className={`rounded border p-3 text-sm font-medium ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded border p-3 text-sm font-medium ${
             feedback.type === "ok"
               ? "border-[#86efac] bg-[#dcfce7] text-[#14532d]"
               : "border-[#fca5a5] bg-[#fee2e2] text-[#7f1d1d]"
           }`}
         >
-          {feedback.text}
+          <span>{feedback.text}</span>
+          {feedback.printHref && (
+            <Link
+              href={feedback.printHref}
+              className="inline-flex min-h-9 items-center rounded bg-[#14532d] px-3 text-xs font-semibold text-white hover:bg-[#166534]"
+            >
+              Cetak Dokumen Ini
+            </Link>
+          )}
         </div>
       )}
 
@@ -610,6 +643,67 @@ export default function WarehousePage() {
             )}
           </aside>
         </div>
+      )}
+
+      {/* Riwayat Cetak Slip Gudang Terakhir */}
+      {!loading && !error && (
+        <section className="rounded border border-[#d8d5cc] bg-white">
+          <div className="border-b border-[#ebe9e2] px-4 py-3">
+            <h2 className="text-sm font-bold text-[#16191d]">
+              Riwayat {activeTab === "GI" ? "Goods Issue" : activeTab === "GR" ? "Goods Receipt" : "Material Return"} Terakhir (Siap Cetak)
+            </h2>
+          </div>
+          <div className="divide-y divide-[#ebe9e2]">
+            {activeTab === "GI" &&
+              (recentGis.length === 0 ? (
+                <div className="p-4 text-xs text-[#4f5663]">Belum ada transaksi GI.</div>
+              ) : (
+                recentGis.map((g) => (
+                  <div key={g.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-[#16191d]">{g.giNumber}</span>{" "}
+                      <span className="text-[#4f5663]">({g.workOrder.woNumber} | Mekanik: {g.receivedBy})</span>
+                    </div>
+                    <Link href={`/print/gi/${g.id}`} className="inline-flex min-h-9 items-center rounded border border-[#1c2229] px-3 font-semibold text-[#16191d] hover:bg-[#ebe9e2]">
+                      Cetak GI
+                    </Link>
+                  </div>
+                ))
+              ))}
+            {activeTab === "GR" &&
+              (recentGrs.length === 0 ? (
+                <div className="p-4 text-xs text-[#4f5663]">Belum ada transaksi GR.</div>
+              ) : (
+                recentGrs.map((g) => (
+                  <div key={g.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-[#16191d]">{g.grNumber}</span>{" "}
+                      <span className="text-[#4f5663]">({g.supplierName})</span>
+                    </div>
+                    <Link href={`/print/gr/${g.id}`} className="inline-flex min-h-9 items-center rounded border border-[#1c2229] px-3 font-semibold text-[#16191d] hover:bg-[#ebe9e2]">
+                      Cetak GRN
+                    </Link>
+                  </div>
+                ))
+              ))}
+            {activeTab === "RETURN" &&
+              (recentRets.length === 0 ? (
+                <div className="p-4 text-xs text-[#4f5663]">Belum ada transaksi Retur.</div>
+              ) : (
+                recentRets.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-[#16191d]">{r.returnNumber}</span>{" "}
+                      <span className="text-[#4f5663]">({r.workOrder.woNumber})</span>
+                    </div>
+                    <Link href={`/print/return/${r.id}`} className="inline-flex min-h-9 items-center rounded border border-[#1c2229] px-3 font-semibold text-[#16191d] hover:bg-[#ebe9e2]">
+                      Cetak Retur
+                    </Link>
+                  </div>
+                ))
+              ))}
+          </div>
+        </section>
       )}
     </div>
   );

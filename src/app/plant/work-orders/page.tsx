@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface UnitOption {
@@ -418,6 +419,12 @@ export default function WorkOrdersPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/print/wo/${wo.id}`}
+                    className="inline-flex min-h-10 items-center rounded border border-[#d8d5cc] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+                  >
+                    Cetak WO
+                  </Link>
                   {wo.status !== "CLOSED" && (
                     <button
                       type="button"

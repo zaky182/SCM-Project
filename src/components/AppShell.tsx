@@ -180,6 +180,22 @@ const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+  {
+    title: "Pengaturan",
+    items: [
+      {
+        href: "/settings/company",
+        label: "Kop Surat & Logo",
+        shortLabel: "KP",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M4 3.5h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+            <path d="M6 7h8M6 10.5h8M6 14h5" />
+          </svg>
+        ),
+      },
+    ],
+  },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -210,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#2c3540] bg-[#1c2229] px-4 text-white md:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#2c3540] bg-[#1c2229] px-4 text-white md:hidden print:hidden">
         <div className="flex items-center gap-3">
           <button
             ref={menuBtnRef}
@@ -302,7 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Desktop Rail */}
       <aside
-        className={`hidden shrink-0 flex-col border-r border-[#2c3540] bg-[#1c2229] text-white transition-[width] duration-150 md:flex ${
+        className={`hidden shrink-0 flex-col border-r border-[#2c3540] bg-[#1c2229] text-white transition-[width] duration-150 md:flex print:hidden ${
           collapsed ? "w-[72px]" : "w-64"
         }`}
       >
@@ -385,8 +401,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">{children}</div>
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 print:p-0">
+        <div className="mx-auto max-w-7xl print:max-w-none">{children}</div>
       </main>
     </div>
   );

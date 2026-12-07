@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface VendorRow {
@@ -424,6 +425,12 @@ export default function ProcurementPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/print/pr/${pr.id}`}
+                        className="inline-flex min-h-10 items-center rounded border border-[#d8d5cc] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+                      >
+                        Cetak PR
+                      </Link>
                       {pr.status === "SUBMITTED" && (
                         <button
                           type="button"
@@ -534,6 +541,7 @@ export default function ProcurementPage() {
                   <th className="px-4 py-3 font-semibold">Item & Progres GR</th>
                   <th className="px-4 py-3 font-semibold">ETA Tiba</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Cetak</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#ebe9e2]">
@@ -562,6 +570,14 @@ export default function ProcurementPage() {
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={po.status} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/print/po/${po.id}`}
+                        className="inline-flex min-h-9 items-center rounded border border-[#1c2229] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+                      >
+                        Cetak PO
+                      </Link>
                     </td>
                   </tr>
                 ))}

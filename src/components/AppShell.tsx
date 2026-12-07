@@ -33,6 +33,16 @@ const NAV_GROUPS: NavGroup[] = [
           </svg>
         ),
       },
+      {
+        href: "/kpi",
+        label: "Dashboard KPI & Ekspor",
+        shortLabel: "KPI",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M3 16.5h14M5.5 16.5V11M10 16.5V6.5M14.5 16.5V9" />
+          </svg>
+        ),
+      },
     ],
   },
   {

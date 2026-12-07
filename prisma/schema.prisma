@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UnitStatus {
+  READY
+  BREAKDOWN
+  MAINTENANCE
+  STANDBY
+}
+
+enum PartCategory {
+  FAST_MOVING
+  SLOW_MOVING
+  CONSUMABLE
+  MAJOR_COMPONENT
+  TYRE
+  LUBRICANT
+}
+
+enum WorkOrderType {
+  PM
+  CORRECTIVE
+  EMERGENCY
+  BACKLOG
+  OVERHAUL
+  WORKSHOP_CONSUMABLE
+}
+
+enum WorkOrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum WorkOrderStatus {
+  DRAFT
+  OPEN
+  WAITING_PART
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+}
+
+enum PostApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+}
+
+enum MaterialRequestStatus {
+  OPEN
+  PARTIALLY_ISSUED
+  ISSUED
+  INDENT
+  CANCELLED
+}
+
+enum StockMovementType {
+  GR
+  GI
+  RETURN
+  ADJUSTMENT
+}
+
+model Unit {
+  id           String      @id @default(cuid())
+  code         String      @unique
+  name         String
+  model        String
+  category     String
+  serialNumber String?
+  status       UnitStatus  @default(READY)
+  currentHm    Float       @default(0)
+  currentKm    Float       @default(0)
+  nextPmHm     Float?
+  notes        String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  hmLogs       HmLog[]
+  workOrders   WorkOrder[]
+
+  @@index([status])
+}
+
+model HmLog {
+  id         String   @id @default(cuid())
+  unitId     String
+  unit       Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  hmValue    Float
+  kmValue    Float?
+  recordedBy String
+  notes      String?
+  recordedAt DateTime @default(now())
+
+  @@index([unitId, recordedAt(sort: Desc)])
+}
+
+model BinLocation {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  zone        String
+  rack        String
+  shelf       String
+  description String?
+  createdAt   DateTime @default(now())
+
+  parts       Part[]
+}
+
+model Part {
+  id                 String       @id @default(cuid())
+  partNumber         String       @unique
+  name               String
+  category           PartCategory @default(FAST_MOVING)
+  uom                String       @default("PCS")
+  compatibleModels   String?
+  minStock           Int          @default(0)
+  maxStock           Int          @default(0)
+  reorderPoint       Int          @default(0)
+  requiresCoreReturn Boolean      @default(false)
+  binLocationId      String?
+  binLocation        BinLocation? @relation(fields: [binLocationId], references: [id], onDelete: SetNull)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  interchanges       PartInterchange[]
+  stock              InventoryStock?
+  mrItems            MaterialRequestItem[]
+  grItems            GoodsReceiptItem[]
+  giItems            GoodsIssueItem[]
+  materialReturns    MaterialReturn[]
+  ledgerEntries      StockLedger[]
+
+  @@index([category])
+}
+
+model PartInterchange {
+  id            String   @id @default(cuid())
+  partId        String
+  part          Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  altPartNumber String
+  brand         String?
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  @@unique([partId, altPartNumber])
+}
+
+model InventoryStock {
+  id          String   @id @default(cuid())
+  partId      String   @unique
+  part        Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  qtyOnHand   Int      @default(0)
+  qtyReserved Int      @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
+model WorkOrder {
+  id                 String             @id @default(cuid())
+  woNumber           String             @unique
+  unitId             String?
+  unit               Unit?              @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  type               WorkOrderType      @default(CORRECTIVE)
+  priority           WorkOrderPriority  @default(NORMAL)
+  status             WorkOrderStatus    @default(OPEN)
+  title              String
+  description        String?
+  hmAtOpen           Float?
+  isEmergency        Boolean            @default(false)
+  postApprovalStatus PostApprovalStatus @default(NOT_REQUIRED)
+  postApprovedBy     String?
+  postApprovedAt     DateTime?
+  assignedMechanic   String?
+  openedBy           String
+  openedAt           DateTime           @default(now())
+  startedAt          DateTime?
+  completedAt        DateTime?
+  closedAt           DateTime?
+  updatedAt          DateTime           @updatedAt
+
+  materialRequests   MaterialRequest[]
+  goodsIssues        GoodsIssue[]
+  materialReturns    MaterialReturn[]
+  stockLedgers       StockLedger[]
+
+  @@index([status])
+  @@index([unitId])
+  @@index([isEmergency, postApprovalStatus])
+}
+
+model MaterialRequest {
+  id          String                @id @default(cuid())
+  mrNumber    String                @unique
+  workOrderId String
+  workOrder   WorkOrder             @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  requestedBy String
+  isUrgent    Boolean               @default(false)
+  status      MaterialRequestStatus @default(OPEN)
+  notes       String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  items       MaterialRequestItem[]
+  goodsIssues GoodsIssue[]
+
+  @@index([workOrderId])
+  @@index([status])
+}
+
+model MaterialRequestItem {
+  id           String          @id @default(cuid())
+  mrId         String
+  mr           MaterialRequest @relation(fields: [mrId], references: [id], onDelete: Cascade)
+  partId       String
+  part         Part            @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyRequested Int
+  qtyReserved  Int             @default(0)
+  qtyIssued    Int             @default(0)
+  qtyIndent    Int             @default(0)
+  notes        String?
+
+  giItems      GoodsIssueItem[]
+
+  @@index([mrId])
+  @@index([partId])
+}
+
+model GoodsReceipt {
+  id           String             @id @default(cuid())
+  grNumber     String             @unique
+  referenceNo  String?
+  supplierName String
+  receivedBy   String
+  notes        String?
+  receivedAt   DateTime           @default(now())
+
+  items        GoodsReceiptItem[]
+}
+
+model GoodsReceiptItem {
+  id             String       @id @default(cuid())
+  grId           String
+  gr             GoodsReceipt @relation(fields: [grId], references: [id], onDelete: Cascade)
+  partId         String
+  part           Part         @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyReceived    Int
+  conditionNotes String?
+
+  @@index([grId])
+  @@index([partId])
+}
+
+model GoodsIssue {
+  id          String           @id @default(cuid())
+  giNumber    String           @unique
+  workOrderId String
+  workOrder   WorkOrder        @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  mrId        String?
+  mr          MaterialRequest? @relation(fields: [mrId], references: [id], onDelete: SetNull)
+  issuedBy    String
+  receivedBy  String
+  notes       String?
+  issuedAt    DateTime         @default(now())
+
+  items       GoodsIssueItem[]
+
+  @@index([workOrderId])
+}
+
+model GoodsIssueItem {
+  id        String               @id @default(cuid())
+  giId      String
+  gi        GoodsIssue           @relation(fields: [giId], references: [id], onDelete: Cascade)
+  partId    String
+  part      Part                 @relation(fields: [partId], references: [id], onDelete: Restrict)
+  mrItemId  String?
+  mrItem    MaterialRequestItem? @relation(fields: [mrItemId], references: [id], onDelete: SetNull)
+  qtyIssued Int
+
+  @@index([giId])
+  @@index([partId])
+}
+
+model MaterialReturn {
+  id           String    @id @default(cuid())
+  returnNumber String    @unique
+  workOrderId  String
+  workOrder    WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  partId       String
+  part         Part      @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyReturned  Int
+  reason       String
+  returnedBy   String
+  receivedBy   String
+  returnedAt   DateTime  @default(now())
+
+  @@index([workOrderId])
+  @@index([partId])
+}
+
+model StockLedger {
+  id           String            @id @default(cuid())
+  partId       String
+  part         Part              @relation(fields: [partId], references: [id], onDelete: Restrict)
+  movementType StockMovementType
+  qtyDelta     Int
+  balanceAfter Int
+  refType      String
+  refNumber    String
+  workOrderId  String?
+  workOrder    WorkOrder?        @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  actorName    String
+  notes        String?
+  createdAt    DateTime          @default(now())
+
+  @@index([partId, createdAt(sort: Desc)])
+  @@index([refNumber])
+}

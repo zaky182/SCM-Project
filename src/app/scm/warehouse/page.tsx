@@ -1,0 +1,507 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { StatusBadge } from "@/components/StatusBadge";
+
+interface PartOption {
+  id: string;
+  partNumber: string;
+  name: string;
+  uom: string;
+  qtyOnHand: number;
+  qtyAvailable: number;
+}
+
+interface WoOption {
+  id: string;
+  woNumber: string;
+  title: string;
+  status: string;
+  unit: { code: string } | null;
+}
+
+interface MrRow {
+  id: string;
+  mrNumber: string;
+  status: string;
+  workOrder: { id: string; woNumber: string; unit: { code: string } | null };
+  items: Array<{
+    id: string;
+    partId: string;
+    qtyRequested: number;
+    qtyIssued: number;
+    part: { id: string; partNumber: string; name: string; uom: string };
+  }>;
+}
+
+export default function WarehousePage() {
+  const [activeTab, setActiveTab] = useState<"GI" | "GR" | "RETURN">("GI");
+  const [parts, setParts] = useState<PartOption[]>([]);
+  const [workOrders, setWorkOrders] = useState<WoOption[]>([]);
+  const [mrs, setMrs] = useState<MrRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [scanCode, setScanCode] = useState("");
+
+  const [grForm, setGrForm] = useState({
+    supplierName: "",
+    referenceNo: "",
+    receivedBy: "",
+    partId: "",
+    qtyReceived: "1",
+    notes: "",
+  });
+
+  const [giForm, setGiForm] = useState({
+    workOrderId: "",
+    mrId: "",
+    mrItemId: "",
+    partId: "",
+    qtyIssued: "1",
+    issuedBy: "",
+    receivedBy: "",
+    notes: "",
+  });
+
+  const [retForm, setRetForm] = useState({
+    workOrderId: "",
+    partId: "",
+    qtyReturned: "1",
+    reason: "",
+    returnedBy: "",
+    receivedBy: "",
+  });
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [pRes, woRes, mrRes] = await Promise.all([
+        fetch("/api/parts", { cache: "no-store" }),
+        fetch("/api/work-orders", { cache: "no-store" }),
+        fetch("/api/material-requests", { cache: "no-store" }),
+      ]);
+      const [pJson, woJson, mrJson] = await Promise.all([
+        pRes.json(),
+        woRes.json(),
+        mrRes.json(),
+      ]);
+      if (!pRes.ok) throw new Error(pJson.error || "Gagal memuat data gudang.");
+      setParts(pJson.data);
+      if (woRes.ok) {
+        setWorkOrders(woJson.data.filter((w: WoOption) => w.status !== "CLOSED"));
+      }
+      if (mrRes.ok) {
+        setMrs(mrJson.data.filter((m: MrRow) => m.status !== "ISSUED" && m.status !== "CANCELLED"));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Terjadi kesalahan.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  function handleScanLookup(code: string) {
+    setScanCode(code);
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) return;
+    const found = parts.find((p) => p.partNumber.toUpperCase() === trimmed);
+    if (found) {
+      if (activeTab === "GI") setGiForm((prev) => ({ ...prev, partId: found.id }));
+      if (activeTab === "GR") setGrForm((prev) => ({ ...prev, partId: found.id }));
+      if (activeTab === "RETURN") setRetForm((prev) => ({ ...prev, partId: found.id }));
+      setFeedback({ type: "ok", text: `QR/Part ditemukan: ${found.partNumber} (${found.name})` });
+    }
+  }
+
+  function prefillGiFromMr(mr: MrRow, item: MrRow["items"][0]) {
+    const remaining = Math.max(1, item.qtyRequested - item.qtyIssued);
+    setActiveTab("GI");
+    setGiForm((prev) => ({
+      ...prev,
+      workOrderId: mr.workOrder.id,
+      mrId: mr.id,
+      mrItemId: item.id,
+      partId: item.partId,
+      qtyIssued: String(remaining),
+    }));
+    setFeedback({
+      type: "ok",
+      text: `Form Goods Issue diisi dari ${mr.mrNumber} (${item.part.partNumber}).`,
+    });
+  }
+
+  async function handleGrSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/goods-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplierName: grForm.supplierName,
+          referenceNo: grForm.referenceNo,
+          receivedBy: grForm.receivedBy,
+          notes: grForm.notes,
+          items: [{ partId: grForm.partId, qtyReceived: Number(grForm.qtyReceived) }],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan Goods Receipt.");
+      setFeedback({ type: "ok", text: `Goods Receipt ${json.data.grNumber} berhasil dicatat dan stok bertambah.` });
+      setGrForm({ supplierName: "", referenceNo: "", receivedBy: "", partId: "", qtyReceived: "1", notes: "" });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan GR." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGiSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/goods-issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workOrderId: giForm.workOrderId,
+          mrId: giForm.mrId || null,
+          issuedBy: giForm.issuedBy,
+          receivedBy: giForm.receivedBy,
+          notes: giForm.notes,
+          items: [
+            {
+              partId: giForm.partId,
+              mrItemId: giForm.mrItemId || null,
+              qtyIssued: Number(giForm.qtyIssued),
+            },
+          ],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal mengeluarkan barang (GI).");
+      setFeedback({ type: "ok", text: `Goods Issue ${json.data.giNumber} selesai. Kartu stok dan status WO diperbarui.` });
+      setGiForm({ workOrderId: "", mrId: "", mrItemId: "", partId: "", qtyIssued: "1", issuedBy: "", receivedBy: "", notes: "" });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan GI." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReturnSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/material-returns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...retForm,
+          qtyReturned: Number(retForm.qtyReturned),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal mencatat retur part.");
+      setFeedback({ type: "ok", text: `Retur ${json.data.returnNumber} dicatat. Stok dikembalikan ke gudang.` });
+      setRetForm({ workOrderId: "", partId: "", qtyReturned: "1", reason: "", returnedBy: "", receivedBy: "" });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan retur." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-[#d8d5cc] pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-[#16191d]">
+          Operasional Gudang (GR / GI / Retur)
+        </h1>
+        <p className="mt-1 text-sm text-[#4f5663]">
+          Setiap transaksi langsung memperbarui saldo stok dan menulis catatan immutable ke Kartu Stok.
+        </p>
+      </div>
+
+      {/* Input Scanner USB / QR Cepat */}
+      <div className="rounded border border-[#d8d5cc] bg-white p-4">
+        <label htmlFor="qr-scanner" className="mb-1 block text-xs font-semibold text-[#16191d]">
+          Scan Barcode / QR Part Number (USB Scanner atau ketik manual)
+        </label>
+        <input
+          id="qr-scanner"
+          placeholder="Arahkan kursor ke sini lalu scan label QR part..."
+          value={scanCode}
+          onChange={(e) => handleScanLookup(e.target.value)}
+          className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm"
+        />
+      </div>
+
+      {feedback && (
+        <div
+          className={`rounded border p-3 text-sm font-medium ${
+            feedback.type === "ok"
+              ? "border-[#86efac] bg-[#dcfce7] text-[#14532d]"
+              : "border-[#fca5a5] bg-[#fee2e2] text-[#7f1d1d]"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Jenis transaksi gudang">
+        {[
+          { key: "GI" as const, label: "Goods Issue (Keluar ke WO)" },
+          { key: "GR" as const, label: "Goods Receipt (Barang Masuk)" },
+          { key: "RETURN" as const, label: "Material Return (Retur dari WO)" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            type="button"
+            aria-selected={activeTab === t.key}
+            onClick={() => setActiveTab(t.key)}
+            className={`min-h-11 rounded border px-4 text-sm font-semibold ${
+              activeTab === t.key
+                ? "border-[#1c2229] bg-[#1c2229] text-white"
+                : "border-[#d8d5cc] bg-white text-[#4f5663] hover:bg-[#ebe9e2]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {loading && (
+        <div className="rounded border border-[#d8d5cc] bg-white p-6 text-sm text-[#4f5663]">
+          Memuat data stok gudang dan antrean Material Request...
+        </div>
+      )}
+
+      {!loading && error && (
+        <div className="rounded border border-[#fca5a5] bg-[#fee2e2] p-5 text-[#7f1d1d]">
+          <p className="text-sm font-semibold">{error}</p>
+          <button type="button" onClick={loadData} className="mt-3 min-h-11 rounded bg-[#7f1d1d] px-4 text-sm font-semibold text-white">Coba Lagi</button>
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Form Transaksi */}
+          <div className="rounded border border-[#d8d5cc] bg-white p-5 lg:col-span-7">
+            {activeTab === "GI" && (
+              <form onSubmit={handleGiSubmit} className="space-y-4">
+                <h2 className="text-base font-bold text-[#16191d]">
+                  Goods Issue (Pengeluaran Part ke Work Order)
+                </h2>
+                <div>
+                  <label htmlFor="gi-wo" className="mb-1 block text-xs font-semibold">Work Order Tujuan *</label>
+                  <select id="gi-wo" required value={giForm.workOrderId} onChange={(e) => setGiForm({ ...giForm, workOrderId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                    <option value="">Pilih WO aktif...</option>
+                    {workOrders.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.woNumber} ({w.unit?.code ?? "WORKSHOP"}) | {w.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="gi-part" className="mb-1 block text-xs font-semibold">Spare Part *</label>
+                  <select id="gi-part" required value={giForm.partId} onChange={(e) => setGiForm({ ...giForm, partId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                    <option value="">Pilih spare part...</option>
+                    {parts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.partNumber} | {p.name} (On-Hand: {p.qtyOnHand} {p.uom})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="gi-qty" className="mb-1 block text-xs font-semibold">Jumlah Keluar *</label>
+                    <input id="gi-qty" type="number" min="1" required value={giForm.qtyIssued} onChange={(e) => setGiForm({ ...giForm, qtyIssued: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="gi-by" className="mb-1 block text-xs font-semibold">Petugas Gudang *</label>
+                    <input id="gi-by" required placeholder="Nama staf SCM" value={giForm.issuedBy} onChange={(e) => setGiForm({ ...giForm, issuedBy: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="gi-recv" className="mb-1 block text-xs font-semibold">Diterima Mekanik *</label>
+                    <input id="gi-recv" required placeholder="Nama mekanik" value={giForm.receivedBy} onChange={(e) => setGiForm({ ...giForm, receivedBy: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                </div>
+                <button type="submit" disabled={submitting} className="min-h-11 w-full rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309] disabled:opacity-60">
+                  {submitting ? "Memproses..." : "Proses Goods Issue"}
+                </button>
+              </form>
+            )}
+
+            {activeTab === "GR" && (
+              <form onSubmit={handleGrSubmit} className="space-y-4">
+                <h2 className="text-base font-bold text-[#16191d]">
+                  Goods Receipt (Penerimaan Barang Masuk ke Gudang)
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="gr-sup" className="mb-1 block text-xs font-semibold">Nama Supplier / Vendor *</label>
+                    <input id="gr-sup" required placeholder="PT United Tractors / Vendor lokal" value={grForm.supplierName} onChange={(e) => setGrForm({ ...grForm, supplierName: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="gr-ref" className="mb-1 block text-xs font-semibold">No. PO / Surat Jalan</label>
+                    <input id="gr-ref" placeholder="PO-2026-011 / SJ-8821" value={grForm.referenceNo} onChange={(e) => setGrForm({ ...grForm, referenceNo: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="gr-part" className="mb-1 block text-xs font-semibold">Spare Part Diterima *</label>
+                  <select id="gr-part" required value={grForm.partId} onChange={(e) => setGrForm({ ...grForm, partId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                    <option value="">Pilih spare part...</option>
+                    {parts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.partNumber} | {p.name} ({p.uom})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="gr-qty" className="mb-1 block text-xs font-semibold">Jumlah Diterima *</label>
+                    <input id="gr-qty" type="number" min="1" required value={grForm.qtyReceived} onChange={(e) => setGrForm({ ...grForm, qtyReceived: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="gr-by" className="mb-1 block text-xs font-semibold">Diterima Oleh (Gudang) *</label>
+                    <input id="gr-by" required placeholder="Nama warehouse keeper" value={grForm.receivedBy} onChange={(e) => setGrForm({ ...grForm, receivedBy: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                </div>
+                <button type="submit" disabled={submitting} className="min-h-11 w-full rounded bg-[#15803d] px-4 text-sm font-semibold text-white hover:bg-[#166534] disabled:opacity-60">
+                  {submitting ? "Menyimpan..." : "Simpan Goods Receipt & Tambah Stok"}
+                </button>
+              </form>
+            )}
+
+            {activeTab === "RETURN" && (
+              <form onSubmit={handleReturnSubmit} className="space-y-4">
+                <h2 className="text-base font-bold text-[#16191d]">
+                  Material Return (Retur Part Batal Pasang ke Gudang)
+                </h2>
+                <div>
+                  <label htmlFor="rt-wo" className="mb-1 block text-xs font-semibold">Work Order Asal *</label>
+                  <select id="rt-wo" required value={retForm.workOrderId} onChange={(e) => setRetForm({ ...retForm, workOrderId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                    <option value="">Pilih WO...</option>
+                    {workOrders.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.woNumber} ({w.unit?.code ?? "WORKSHOP"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="rt-part" className="mb-1 block text-xs font-semibold">Spare Part Dikembalikan *</label>
+                  <select id="rt-part" required value={retForm.partId} onChange={(e) => setRetForm({ ...retForm, partId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                    <option value="">Pilih spare part...</option>
+                    {parts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.partNumber} | {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="rt-qty" className="mb-1 block text-xs font-semibold">Jumlah Retur *</label>
+                    <input id="rt-qty" type="number" min="1" required value={retForm.qtyReturned} onChange={(e) => setRetForm({ ...retForm, qtyReturned: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="rt-by" className="mb-1 block text-xs font-semibold">Dikembalikan Oleh *</label>
+                    <input id="rt-by" required placeholder="Nama mekanik" value={retForm.returnedBy} onChange={(e) => setRetForm({ ...retForm, returnedBy: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                  <div>
+                    <label htmlFor="rt-recv" className="mb-1 block text-xs font-semibold">Diterima Gudang *</label>
+                    <input id="rt-recv" required placeholder="Nama staf SCM" value={retForm.receivedBy} onChange={(e) => setRetForm({ ...retForm, receivedBy: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="rt-reason" className="mb-1 block text-xs font-semibold">Alasan Retur *</label>
+                  <input id="rt-reason" required placeholder="Salah diagnosa / kelebihan ambil / batal ganti" value={retForm.reason} onChange={(e) => setRetForm({ ...retForm, reason: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+                </div>
+                <button type="submit" disabled={submitting} className="min-h-11 w-full rounded bg-[#1c2229] px-4 text-sm font-semibold text-white hover:bg-[#27303a] disabled:opacity-60">
+                  {submitting ? "Memproses..." : "Simpan Material Return"}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Antrean MR Terbuka (Klik untuk isi GI cepat) */}
+          <aside className="rounded border border-[#d8d5cc] bg-white lg:col-span-5">
+            <div className="border-b border-[#ebe9e2] px-4 py-3">
+              <h2 className="text-sm font-bold text-[#16191d]">
+                Antrean Material Request Terbuka
+              </h2>
+              <p className="text-xs text-[#4f5663]">
+                Klik item untuk langsung mengisi form Goods Issue
+              </p>
+            </div>
+            {mrs.length === 0 ? (
+              <div className="p-5 text-sm text-[#4f5663]">
+                Tidak ada MR terbuka yang menunggu pengeluaran barang.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#ebe9e2]">
+                {mrs.map((mr) => (
+                  <div key={mr.id} className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#16191d]">
+                        {mr.mrNumber} ({mr.workOrder.woNumber})
+                      </span>
+                      <StatusBadge status={mr.status} />
+                    </div>
+                    <div className="mt-2 space-y-1.5">
+                      {mr.items.map((item) => {
+                        const rem = item.qtyRequested - item.qtyIssued;
+                        return (
+                          <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-[#f9f8f5] p-2 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-mono font-semibold text-[#16191d]">
+                                {item.part.partNumber}
+                              </div>
+                              <div className="truncate text-[#4f5663]">{item.part.name}</div>
+                            </div>
+                            {rem > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => prefillGiFromMr(mr, item)}
+                                className="min-h-9 shrink-0 rounded bg-[#d97706] px-2.5 font-semibold text-white hover:bg-[#b45309]"
+                              >
+                                Issue ({rem})
+                              </button>
+                            ) : (
+                              <span className="font-mono text-[#15803d]">SELESAI</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,315 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+interface NavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ReactNode;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "Operasional",
+    items: [
+      {
+        href: "/",
+        label: "Control Tower",
+        shortLabel: "CT",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1" />
+            <rect x="11" y="2.5" width="6.5" height="4" rx="1" />
+            <rect x="11" y="8.5" width="6.5" height="9" rx="1" />
+            <rect x="2.5" y="11" width="6.5" height="6.5" rx="1" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Dept. Plant",
+    items: [
+      {
+        href: "/plant/units",
+        label: "Master Unit & HM",
+        shortLabel: "UN",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M2.5 12.5h11v-5h-7l-4 5Z" />
+            <path d="M13.5 9.5h3l1 3h-4" />
+            <circle cx="5.5" cy="14.5" r="2" />
+            <circle cx="14.5" cy="14.5" r="2" />
+          </svg>
+        ),
+      },
+      {
+        href: "/plant/work-orders",
+        label: "Work Order & MR",
+        shortLabel: "WO",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M5 3.5h10a1.5 1.5 0 0 1 1.5 1.5v11.5A1.5 1.5 0 0 1 15 18H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5Z" />
+            <path d="M7 8h6M7 11.5h6M7 15h3.5" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Dept. SCM",
+    items: [
+      {
+        href: "/scm/parts",
+        label: "Katalog Part & Bin",
+        shortLabel: "PT",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M10 2.5 17 6v8l-7 3.5L3 14V6l7-3.5Z" />
+            <path d="M3 6l7 3.5L17 6M10 9.5v8" />
+          </svg>
+        ),
+      },
+      {
+        href: "/scm/warehouse",
+        label: "Gudang (GR / GI / Retur)",
+        shortLabel: "WH",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M3 7.5 10 3l7 4.5v9H3v-9Z" />
+            <path d="M7 16.5v-5h6v5" />
+          </svg>
+        ),
+      },
+      {
+        href: "/scm/ledger",
+        label: "Kartu Stok",
+        shortLabel: "KS",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M4 5h12M4 10h12M4 15h8" />
+            <circle cx="15.5" cy="15" r="1.5" />
+          </svg>
+        ),
+      },
+    ],
+  },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Mobile Top Header */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#2c3540] bg-[#1c2229] px-4 text-white md:hidden">
+        <div className="flex items-center gap-3">
+          <button
+            ref={menuBtnRef}
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Buka menu navigasi"
+            aria-expanded={mobileOpen}
+            className="inline-flex h-11 w-11 items-center justify-center rounded border border-[#343f4c] text-white hover:bg-[#27303a]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5">
+              <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+            </svg>
+          </button>
+          <span className="font-mono text-sm font-semibold tracking-tight text-white">
+            PLANTSCM <span className="text-[#f59e0b]">ERP</span>
+          </span>
+        </div>
+        <span className="font-mono text-xs text-[#a5b0bd]">SINGLE-SITE</span>
+      </header>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigasi utama">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => {
+              setMobileOpen(false);
+              menuBtnRef.current?.focus();
+            }}
+          />
+          <nav className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#1c2229] text-white">
+            <div className="flex h-14 items-center justify-between border-b border-[#2c3540] px-4">
+              <span className="font-mono text-sm font-semibold tracking-tight">
+                PLANTSCM <span className="text-[#f59e0b]">ERP</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  menuBtnRef.current?.focus();
+                }}
+                aria-label="Tutup menu navigasi"
+                className="inline-flex h-11 w-11 items-center justify-center rounded text-[#cbd2d9] hover:bg-[#27303a] hover:text-white"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5">
+                  <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.title} className="mb-5">
+                  <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#8c98a6]">
+                    {group.title}
+                  </div>
+                  <ul className="space-y-1">
+                    {group.items.map((item) => {
+                      const active = isActive(item.href);
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            className={`relative flex min-h-11 items-center gap-3 rounded px-3 text-sm transition-colors ${
+                              active
+                                ? "bg-[#27303a] font-semibold text-white"
+                                : "text-[#cbd2d9] hover:bg-[#232b34] hover:text-white"
+                            }`}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-[#d97706]"
+                              />
+                            )}
+                            {item.icon}
+                            <span>{item.label}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </nav>
+        </div>
+      )}
+
+      {/* Desktop Rail */}
+      <aside
+        className={`hidden shrink-0 flex-col border-r border-[#2c3540] bg-[#1c2229] text-white transition-[width] duration-150 md:flex ${
+          collapsed ? "w-[72px]" : "w-64"
+        }`}
+      >
+        <div className="flex h-14 items-center justify-between border-b border-[#2c3540] px-3.5">
+          {!collapsed && (
+            <div className="truncate">
+              <span className="font-mono text-sm font-semibold tracking-tight text-white">
+                PLANTSCM <span className="text-[#f59e0b]">ERP</span>
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded border border-[#323d4a] text-[#cbd2d9] hover:bg-[#27303a] hover:text-white"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4">
+              {collapsed ? <path d="M7.5 4.5 13 10l-5.5 5.5" /> : <path d="M12.5 4.5 7 10l5.5 5.5" />}
+            </svg>
+          </button>
+        </div>
+
+        <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2.5 py-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="mb-5">
+              {!collapsed ? (
+                <div className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#8c98a6]">
+                  {group.title}
+                </div>
+              ) : (
+                <div className="mb-2 border-t border-[#2c3540]" aria-hidden="true" />
+              )}
+              <ul className="space-y-1">
+                {group.items.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        title={collapsed ? item.label : undefined}
+                        aria-label={collapsed ? item.label : undefined}
+                        aria-current={active ? "page" : undefined}
+                        className={`relative flex min-h-11 items-center gap-3 rounded px-2.5 text-sm transition-colors ${
+                          collapsed ? "justify-center" : ""
+                        } ${
+                          active
+                            ? "bg-[#27303a] font-semibold text-white"
+                            : "text-[#cbd2d9] hover:bg-[#232b34] hover:text-white"
+                        }`}
+                      >
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-[#d97706]"
+                          />
+                        )}
+                        {item.icon}
+                        {!collapsed && <span className="truncate">{item.label}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-[#2c3540] px-3.5 py-3 text-xs text-[#8c98a6]">
+          {!collapsed ? (
+            <div>
+              <div className="font-mono text-[11px] text-[#cbd2d9]">SINGLE-SITE OPS</div>
+              <div>Plant Maintenance + SCM</div>
+            </div>
+          ) : (
+            <div className="text-center font-mono text-[10px] text-[#cbd2d9]">SITE</div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">{children}</div>
+      </main>
+    </div>
+  );
+}

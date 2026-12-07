@@ -26,6 +26,22 @@ const STYLES: Record<string, string> = {
   EMERGENCY: "bg-[#b91c1c] text-white border-[#991b1b]",
   PENDING: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
   APPROVED: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+
+  SAFE: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+  ATTENTION: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  UNSAFE: "bg-[#fee2e2] text-[#7f1d1d] border-[#fca5a5]",
+
+  P1_CRITICAL: "bg-[#b91c1c] text-white border-[#991b1b]",
+  P2_HIGH: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  P3_NORMAL: "bg-[#e5e7eb] text-[#374151] border-[#d1d5db]",
+  CONVERTED: "bg-[#dbeafe] text-[#1e3a8a] border-[#93c5fd]",
+
+  SUBMITTED: "bg-[#dbeafe] text-[#1e3a8a] border-[#93c5fd]",
+  RFQ_OPEN: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  ORDERED: "bg-[#e0e7ff] text-[#312e81] border-[#a5b4fc]",
+  REJECTED: "bg-[#fee2e2] text-[#7f1d1d] border-[#fca5a5]",
+  PARTIALLY_RECEIVED: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  RECEIVED: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
 };
 
 const LABELS: Record<string, string> = {
@@ -50,6 +66,19 @@ const LABELS: Record<string, string> = {
   EMERGENCY: "EMERGENCY",
   PENDING: "PERLU POST-APPROVAL",
   APPROVED: "APPROVED",
+  SAFE: "AMAN OPERASI",
+  ATTENTION: "PERLU PERHATIAN",
+  UNSAFE: "TIDAK AMAN (STOP)",
+  P1_CRITICAL: "P1 KRITIS",
+  P2_HIGH: "P2 TINGGI",
+  P3_NORMAL: "P3 NORMAL",
+  CONVERTED: "SUDAH JADI WO",
+  SUBMITTED: "DIAJUKAN",
+  RFQ_OPEN: "RFQ / PENAWARAN",
+  ORDERED: "SUDAH PO",
+  REJECTED: "DITOLAK",
+  PARTIALLY_RECEIVED: "TERIMA PARSIAL",
+  RECEIVED: "DITERIMA PENUH",
 };
 
 export function StatusBadge({ status }: { status: string }) {

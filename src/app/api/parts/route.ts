@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { generateDocNumber } from "@/lib/doc-number";
 import { handleApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ const createPartSchema = z.object({
   minStock: z.coerce.number().int().min(0).default(0),
   maxStock: z.coerce.number().int().min(0).default(0),
   reorderPoint: z.coerce.number().int().min(0).default(0),
+  initialStock: z.coerce.number().int().min(0).default(0),
   requiresCoreReturn: z.boolean().default(false),
   binLocationId: z.string().trim().optional().nullable(),
   interchangePartNumber: z.string().trim().optional().nullable(),
@@ -77,40 +79,59 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = createPartSchema.parse(body);
 
-    const created = await prisma.part.create({
-      data: {
-        partNumber: parsed.partNumber.toUpperCase(),
-        name: parsed.name,
-        category: parsed.category,
-        uom: parsed.uom.toUpperCase(),
-        compatibleModels: parsed.compatibleModels || null,
-        minStock: parsed.minStock,
-        maxStock: parsed.maxStock,
-        reorderPoint: parsed.reorderPoint,
-        requiresCoreReturn: parsed.requiresCoreReturn,
-        binLocationId: parsed.binLocationId || null,
-        stock: {
-          create: {
-            qtyOnHand: 0,
-            qtyReserved: 0,
+    const created = await prisma.$transaction(async (tx) => {
+      const part = await tx.part.create({
+        data: {
+          partNumber: parsed.partNumber.toUpperCase(),
+          name: parsed.name,
+          category: parsed.category,
+          uom: parsed.uom.toUpperCase(),
+          compatibleModels: parsed.compatibleModels || null,
+          minStock: parsed.minStock,
+          maxStock: parsed.maxStock,
+          reorderPoint: parsed.reorderPoint,
+          requiresCoreReturn: parsed.requiresCoreReturn,
+          binLocationId: parsed.binLocationId || null,
+          stock: {
+            create: {
+              qtyOnHand: parsed.initialStock,
+              qtyReserved: 0,
+            },
           },
-        },
-        ...(parsed.interchangePartNumber
-          ? {
-              interchanges: {
-                create: {
-                  altPartNumber: parsed.interchangePartNumber.toUpperCase(),
-                  brand: parsed.interchangeBrand || null,
+          ...(parsed.interchangePartNumber
+            ? {
+                interchanges: {
+                  create: {
+                    altPartNumber: parsed.interchangePartNumber.toUpperCase(),
+                    brand: parsed.interchangeBrand || null,
+                  },
                 },
-              },
-            }
-          : {}),
-      },
-      include: {
-        binLocation: true,
-        stock: true,
-        interchanges: true,
-      },
+              }
+            : {}),
+        },
+        include: {
+          binLocation: true,
+          stock: true,
+          interchanges: true,
+        },
+      });
+
+      if (parsed.initialStock > 0) {
+        await tx.stockLedger.create({
+          data: {
+            partId: part.id,
+            movementType: "ADJUSTMENT",
+            qtyDelta: parsed.initialStock,
+            balanceAfter: parsed.initialStock,
+            refType: "INITIAL_STOCK",
+            refNumber: generateDocNumber("ADJ"),
+            actorName: "Admin Gudang",
+            notes: "Stok awal saat registrasi master spare part",
+          },
+        });
+      }
+
+      return part;
     });
 
     return NextResponse.json({ data: created }, { status: 201 });

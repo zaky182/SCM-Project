@@ -7,6 +7,7 @@ import { handleApiError } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 
 const createGrSchema = z.object({
+  poId: z.string().trim().optional().nullable(),
   referenceNo: z.string().trim().optional().nullable(),
   supplierName: z.string().trim().min(2, "Nama supplier wajib diisi"),
   receivedBy: z.string().trim().min(2, "Nama penerima gudang wajib diisi"),
@@ -15,6 +16,7 @@ const createGrSchema = z.object({
     .array(
       z.object({
         partId: z.string().trim().min(1),
+        poItemId: z.string().trim().optional().nullable(),
         qtyReceived: z.coerce.number().int().min(1, "Jumlah terima minimal 1"),
         conditionNotes: z.string().trim().optional().nullable(),
       })
@@ -26,6 +28,7 @@ export async function GET() {
   try {
     const receipts = await prisma.goodsReceipt.findMany({
       include: {
+        po: { select: { poNumber: true } },
         items: {
           include: {
             part: { select: { partNumber: true, name: true, uom: true } },
@@ -52,6 +55,7 @@ export async function POST(request: NextRequest) {
       const gr = await tx.goodsReceipt.create({
         data: {
           grNumber,
+          poId: parsed.poId || null,
           referenceNo: parsed.referenceNo || null,
           supplierName: parsed.supplierName,
           receivedBy: parsed.receivedBy,
@@ -98,6 +102,26 @@ export async function POST(request: NextRequest) {
             notes: `Penerimaan dari ${parsed.supplierName}${
               parsed.referenceNo ? ` (Ref: ${parsed.referenceNo})` : ""
             }`,
+          },
+        });
+
+        if (item.poItemId) {
+          await tx.poItem.update({
+            where: { id: item.poItemId },
+            data: { qtyReceived: { increment: item.qtyReceived } },
+          });
+        }
+      }
+
+      // Perbarui status PO jika GR terhubung ke PO
+      if (parsed.poId) {
+        const poItems = await tx.poItem.findMany({ where: { poId: parsed.poId } });
+        const allReceived = poItems.every((pi) => pi.qtyReceived >= pi.qtyOrdered);
+        const anyReceived = poItems.some((pi) => pi.qtyReceived > 0);
+        await tx.purchaseOrder.update({
+          where: { id: parsed.poId },
+          data: {
+            status: allReceived ? "RECEIVED" : anyReceived ? "PARTIALLY_RECEIVED" : "ISSUED",
           },
         });
       }

@@ -22,6 +22,7 @@ interface PartRow {
   maxStock: number;
   reorderPoint: number;
   requiresCoreReturn: boolean;
+  binLocationId: string | null;
   qtyOnHand: number;
   qtyReserved: number;
   qtyAvailable: number;
@@ -35,12 +36,14 @@ export default function PartsPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [formMsg, setFormMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [showAddPart, setShowAddPart] = useState(false);
   const [showAddBin, setShowAddBin] = useState(false);
   const [qrTarget, setQrTarget] = useState<PartRow | null>(null);
+  const [adjustTarget, setAdjustTarget] = useState<PartRow | null>(null);
+  const [editTarget, setEditTarget] = useState<PartRow | null>(null);
 
   const [partForm, setPartForm] = useState({
     partNumber: "",
@@ -51,6 +54,7 @@ export default function PartsPage() {
     minStock: "2",
     maxStock: "10",
     reorderPoint: "4",
+    initialStock: "0",
     requiresCoreReturn: false,
     binLocationId: "",
     interchangePartNumber: "",
@@ -63,6 +67,25 @@ export default function PartsPage() {
     rack: "01",
     shelf: "01",
     description: "",
+  });
+
+  const [adjustForm, setAdjustForm] = useState({
+    mode: "SET_PHYSICAL" as "SET_PHYSICAL" | "ADD" | "SUBTRACT",
+    quantity: "0",
+    actorName: "",
+    reason: "",
+  });
+
+  const [editForm, setEditForm] = useState({
+    name: "",
+    category: "FAST_MOVING",
+    uom: "PCS",
+    compatibleModels: "",
+    minStock: "0",
+    maxStock: "0",
+    reorderPoint: "0",
+    binLocationId: "",
+    requiresCoreReturn: false,
   });
 
   const loadData = useCallback(async () => {
@@ -88,10 +111,22 @@ export default function PartsPage() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!adjustTarget && !editTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAdjustTarget(null);
+        setEditTarget(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [adjustTarget, editTarget]);
+
   async function handleCreateBin(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    setFormMsg(null);
+    setFeedback(null);
     try {
       const res = await fetch("/api/bins", {
         method: "POST",
@@ -102,9 +137,10 @@ export default function PartsPage() {
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan Bin.");
       setShowAddBin(false);
       setBinForm({ code: "", zone: "A", rack: "01", shelf: "01", description: "" });
+      setFeedback({ type: "ok", text: `Lokasi Bin ${json.data.code} berhasil ditambahkan.` });
       await loadData();
     } catch (err) {
-      setFormMsg(err instanceof Error ? err.message : "Gagal menyimpan bin.");
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan bin." });
     } finally {
       setSubmitting(false);
     }
@@ -113,7 +149,7 @@ export default function PartsPage() {
   async function handleCreatePart(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    setFormMsg(null);
+    setFeedback(null);
     try {
       const res = await fetch("/api/parts", {
         method: "POST",
@@ -123,6 +159,7 @@ export default function PartsPage() {
           minStock: Number(partForm.minStock),
           maxStock: Number(partForm.maxStock),
           reorderPoint: Number(partForm.reorderPoint),
+          initialStock: Number(partForm.initialStock || 0),
         }),
       });
       const json = await res.json();
@@ -137,14 +174,75 @@ export default function PartsPage() {
         minStock: "2",
         maxStock: "10",
         reorderPoint: "4",
+        initialStock: "0",
         requiresCoreReturn: false,
         binLocationId: "",
         interchangePartNumber: "",
         interchangeBrand: "",
       });
+      setFeedback({ type: "ok", text: `Spare part ${json.data.partNumber} berhasil disimpan.` });
       await loadData();
     } catch (err) {
-      setFormMsg(err instanceof Error ? err.message : "Gagal menyimpan part.");
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan part." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleAdjustSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adjustTarget) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/parts/${adjustTarget.id}/adjust`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: adjustForm.mode,
+          quantity: Number(adjustForm.quantity),
+          actorName: adjustForm.actorName,
+          reason: adjustForm.reason,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyesuaikan stok.");
+      setAdjustTarget(null);
+      setFeedback({
+        type: "ok",
+        text: `Stok ${adjustTarget.partNumber} diperbarui menjadi ${json.data.stock.qtyOnHand} ${adjustTarget.uom} (Ref: ${json.data.ledger.refNumber}).`,
+      });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyesuaikan stok." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/parts/${editTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...editForm,
+          minStock: Number(editForm.minStock),
+          maxStock: Number(editForm.maxStock),
+          reorderPoint: Number(editForm.reorderPoint),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui master part.");
+      setEditTarget(null);
+      setFeedback({ type: "ok", text: `Data master ${editTarget.partNumber} berhasil diperbarui.` });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal memperbarui part." });
     } finally {
       setSubmitting(false);
     }
@@ -158,14 +256,14 @@ export default function PartsPage() {
             Katalog Spare Part, Interchange & Lokasi Bin
           </h1>
           <p className="mt-1 text-sm text-[#4f5663]">
-            Pantau stok On-Hand, Reserved, Available, batas ROP, dan cetak label QR gudang.
+            Kelola master part, sesuaikan stok (opname/adjustment tercatat di Kartu Stok), dan cetak label QR.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
-              setFormMsg(null);
+              setFeedback(null);
               setShowAddBin((v) => !v);
             }}
             className="min-h-11 rounded border border-[#1c2229] bg-white px-4 text-sm font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
@@ -175,7 +273,7 @@ export default function PartsPage() {
           <button
             type="button"
             onClick={() => {
-              setFormMsg(null);
+              setFeedback(null);
               setShowAddPart((v) => !v);
             }}
             className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309]"
@@ -185,9 +283,15 @@ export default function PartsPage() {
         </div>
       </div>
 
-      {formMsg && (
-        <div className="rounded border border-[#fca5a5] bg-[#fee2e2] p-3 text-sm text-[#7f1d1d]">
-          {formMsg}
+      {feedback && (
+        <div
+          className={`rounded border p-3 text-sm font-medium ${
+            feedback.type === "ok"
+              ? "border-[#86efac] bg-[#dcfce7] text-[#14532d]"
+              : "border-[#fca5a5] bg-[#fee2e2] text-[#7f1d1d]"
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -260,6 +364,10 @@ export default function PartsPage() {
               </select>
             </div>
             <div>
+              <label htmlFor="p-init" className="mb-1 block text-xs font-semibold">Stok Awal (Opsional)</label>
+              <input id="p-init" type="number" min="0" value={partForm.initialStock} onChange={(e) => setPartForm({ ...partForm, initialStock: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+            </div>
+            <div>
               <label htmlFor="p-rop" className="mb-1 block text-xs font-semibold">Reorder Point (ROP)</label>
               <input id="p-rop" type="number" min="0" value={partForm.reorderPoint} onChange={(e) => setPartForm({ ...partForm, reorderPoint: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
             </div>
@@ -278,10 +386,10 @@ export default function PartsPage() {
               <label htmlFor="p-brand" className="mb-1 block text-xs font-semibold">Merek Interchange</label>
               <input id="p-brand" placeholder="Fleetguard / Donaldson" value={partForm.interchangeBrand} onChange={(e) => setPartForm({ ...partForm, interchangeBrand: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
             </div>
-            <div className="sm:col-span-2 flex items-end">
+            <div className="flex items-end">
               <label className="flex min-h-11 items-center gap-2 text-xs font-medium text-[#16191d]">
                 <input type="checkbox" checked={partForm.requiresCoreReturn} onChange={(e) => setPartForm({ ...partForm, requiresCoreReturn: e.target.checked })} className="h-4 w-4" />
-                Wajib serah terima part bekas / Core Return saat penggantian
+                Wajib Core Return
               </label>
             </div>
           </div>
@@ -341,7 +449,7 @@ export default function PartsPage() {
                 <th className="px-4 py-3 text-right font-semibold">Reserved</th>
                 <th className="px-4 py-3 text-right font-semibold">Available</th>
                 <th className="px-4 py-3 text-right font-semibold">ROP</th>
-                <th className="px-4 py-3 text-right font-semibold">Label QR</th>
+                <th className="px-4 py-3 text-right font-semibold">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebe9e2]">
@@ -374,19 +482,231 @@ export default function PartsPage() {
                       {p.reorderPoint}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setQrTarget(p)}
-                        className="min-h-10 rounded border border-[#d8d5cc] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
-                      >
-                        Cetak QR
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFeedback(null);
+                            setAdjustTarget(p);
+                            setAdjustForm({
+                              mode: "SET_PHYSICAL",
+                              quantity: String(p.qtyOnHand),
+                              actorName: "",
+                              reason: "",
+                            });
+                          }}
+                          className="min-h-10 rounded bg-[#1c2229] px-3 text-xs font-semibold text-white hover:bg-[#27303a]"
+                        >
+                          Adjust Stok
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFeedback(null);
+                            setEditTarget(p);
+                            setEditForm({
+                              name: p.name,
+                              category: p.category,
+                              uom: p.uom,
+                              compatibleModels: p.compatibleModels ?? "",
+                              minStock: String(p.minStock),
+                              maxStock: String(p.maxStock),
+                              reorderPoint: String(p.reorderPoint),
+                              binLocationId: p.binLocationId ?? "",
+                              requiresCoreReturn: p.requiresCoreReturn,
+                            });
+                          }}
+                          className="min-h-10 rounded border border-[#1c2229] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQrTarget(p)}
+                          className="min-h-10 rounded border border-[#d8d5cc] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+                        >
+                          QR
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Modal Adjust Stok (Audit Trail ke StockLedger) */}
+      {adjustTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adjust-modal-title"
+        >
+          <form onSubmit={handleAdjustSubmit} className="w-full max-w-md rounded border border-[#d8d5cc] bg-white p-5">
+            <h2 id="adjust-modal-title" className="text-base font-bold text-[#16191d]">
+              Adjust Stok: <span className="font-mono">{adjustTarget.partNumber}</span>
+            </h2>
+            <p className="mt-1 text-xs text-[#4f5663]">
+              {adjustTarget.name} | Saat ini On-Hand:{" "}
+              <strong className="font-mono">{adjustTarget.qtyOnHand} {adjustTarget.uom}</strong>{" "}
+              (Reserved: <strong className="font-mono">{adjustTarget.qtyReserved}</strong>)
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="adj-mode" className="mb-1 block text-xs font-semibold text-[#16191d]">
+                  Metode Penyesuaian *
+                </label>
+                <select
+                  id="adj-mode"
+                  value={adjustForm.mode}
+                  onChange={(e) =>
+                    setAdjustForm({
+                      ...adjustForm,
+                      mode: e.target.value as "SET_PHYSICAL" | "ADD" | "SUBTRACT",
+                    })
+                  }
+                  className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm"
+                >
+                  <option value="SET_PHYSICAL">Set Jumlah Fisik Baru (Opname)</option>
+                  <option value="ADD">Tambah Stok (+)</option>
+                  <option value="SUBTRACT">Kurangi Stok (-)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="adj-qty" className="mb-1 block text-xs font-semibold text-[#16191d]">
+                  {adjustForm.mode === "SET_PHYSICAL"
+                    ? `Jumlah Fisik Baru (${adjustTarget.uom}) *`
+                    : `Jumlah Perubahan (${adjustTarget.uom}) *`}
+                </label>
+                <input
+                  id="adj-qty"
+                  type="number"
+                  min={adjustForm.mode === "SET_PHYSICAL" ? "0" : "1"}
+                  required
+                  value={adjustForm.quantity}
+                  onChange={(e) => setAdjustForm({ ...adjustForm, quantity: e.target.value })}
+                  className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="adj-actor" className="mb-1 block text-xs font-semibold text-[#16191d]">
+                  Nama Petugas Gudang *
+                </label>
+                <input
+                  id="adj-actor"
+                  required
+                  placeholder="Nama warehouse keeper / SCM"
+                  value={adjustForm.actorName}
+                  onChange={(e) => setAdjustForm({ ...adjustForm, actorName: e.target.value })}
+                  className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="adj-reason" className="mb-1 block text-xs font-semibold text-[#16191d]">
+                  Alasan Penyesuaian (Tercatat di Kartu Stok) *
+                </label>
+                <input
+                  id="adj-reason"
+                  required
+                  placeholder="Input stok awal / hasil stock opname / koreksi selisih"
+                  value={adjustForm.reason}
+                  onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })}
+                  className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAdjustTarget(null)}
+                className="min-h-11 rounded border border-[#d8d5cc] px-4 text-sm font-medium text-[#16191d]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309] disabled:opacity-60"
+              >
+                {submitting ? "Menyimpan..." : "Simpan Penyesuaian"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Edit Master Part */}
+      {editTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-part-modal-title"
+        >
+          <form onSubmit={handleEditSubmit} className="w-full max-w-lg rounded border border-[#d8d5cc] bg-white p-5">
+            <h2 id="edit-part-modal-title" className="text-base font-bold text-[#16191d]">
+              Edit Master Part: <span className="font-mono">{editTarget.partNumber}</span>
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label htmlFor="ep-name" className="mb-1 block text-xs font-semibold">Nama Spare Part *</label>
+                <input id="ep-name" required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="ep-cat" className="mb-1 block text-xs font-semibold">Kategori *</label>
+                <select id="ep-cat" value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                  <option value="FAST_MOVING">Fast Moving</option>
+                  <option value="SLOW_MOVING">Slow Moving</option>
+                  <option value="CONSUMABLE">Consumable</option>
+                  <option value="MAJOR_COMPONENT">Major Component</option>
+                  <option value="TYRE">Tyre (Ban)</option>
+                  <option value="LUBRICANT">Lubricant / Oli</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ep-bin" className="mb-1 block text-xs font-semibold">Lokasi Bin / Rak</label>
+                <select id="ep-bin" value={editForm.binLocationId} onChange={(e) => setEditForm({ ...editForm, binLocationId: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] bg-white px-3 text-sm">
+                  <option value="">Belum ditetapkan</option>
+                  {bins.map((b) => (
+                    <option key={b.id} value={b.id}>{b.code}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ep-uom" className="mb-1 block text-xs font-semibold">Satuan (UoM) *</label>
+                <input id="ep-uom" required value={editForm.uom} onChange={(e) => setEditForm({ ...editForm, uom: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+              </div>
+              <div>
+                <label htmlFor="ep-rop" className="mb-1 block text-xs font-semibold">Reorder Point (ROP)</label>
+                <input id="ep-rop" type="number" min="0" value={editForm.reorderPoint} onChange={(e) => setEditForm({ ...editForm, reorderPoint: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+              </div>
+              <div>
+                <label htmlFor="ep-min" className="mb-1 block text-xs font-semibold">Min Stok</label>
+                <input id="ep-min" type="number" min="0" value={editForm.minStock} onChange={(e) => setEditForm({ ...editForm, minStock: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+              </div>
+              <div>
+                <label htmlFor="ep-max" className="mb-1 block text-xs font-semibold">Max Stok</label>
+                <input id="ep-max" type="number" min="0" value={editForm.maxStock} onChange={(e) => setEditForm({ ...editForm, maxStock: e.target.value })} className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#16191d]">
+                  <input type="checkbox" checked={editForm.requiresCoreReturn} onChange={(e) => setEditForm({ ...editForm, requiresCoreReturn: e.target.checked })} className="h-4 w-4" />
+                  Wajib serah terima part bekas / Core Return
+                </label>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setEditTarget(null)} className="min-h-11 rounded border border-[#d8d5cc] px-4 text-sm">Batal</button>
+              <button type="submit" disabled={submitting} className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309] disabled:opacity-60">
+                {submitting ? "Menyimpan..." : "Simpan Perubahan"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

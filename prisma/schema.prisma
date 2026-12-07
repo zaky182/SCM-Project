@@ -69,6 +69,39 @@ enum StockMovementType {
   ADJUSTMENT
 }
 
+enum P2hCondition {
+  SAFE
+  ATTENTION
+  UNSAFE
+}
+
+enum BacklogPriority {
+  P1_CRITICAL
+  P2_HIGH
+  P3_NORMAL
+}
+
+enum BacklogStatus {
+  OPEN
+  CONVERTED
+  CLOSED
+}
+
+enum PrStatus {
+  SUBMITTED
+  APPROVED
+  RFQ_OPEN
+  ORDERED
+  REJECTED
+}
+
+enum PoStatus {
+  ISSUED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
 model Unit {
   id           String      @id @default(cuid())
   code         String      @unique
@@ -84,8 +117,10 @@ model Unit {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  hmLogs       HmLog[]
-  workOrders   WorkOrder[]
+  hmLogs         HmLog[]
+  workOrders     WorkOrder[]
+  p2hInspections P2hInspection[]
+  backlogs       Backlog[]
 
   @@index([status])
 }
@@ -101,6 +136,69 @@ model HmLog {
   recordedAt DateTime @default(now())
 
   @@index([unitId, recordedAt(sort: Desc)])
+}
+
+model P2hInspection {
+  id               String       @id @default(cuid())
+  docNumber        String       @unique
+  unitId           String
+  unit             Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  inspectorName    String
+  shift            String       @default("SHIFT 1")
+  hmReading        Float
+  overallCondition P2hCondition @default(SAFE)
+  checklistJson    Json
+  notes            String?
+  inspectedAt      DateTime     @default(now())
+
+  backlogs         Backlog[]
+
+  @@index([unitId, inspectedAt(sort: Desc)])
+}
+
+model Backlog {
+  id            String          @id @default(cuid())
+  backlogNumber String          @unique
+  unitId        String
+  unit          Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  p2hId         String?
+  p2h           P2hInspection?  @relation(fields: [p2hId], references: [id], onDelete: SetNull)
+  workOrderId   String?
+  workOrder     WorkOrder?      @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  title         String
+  description   String?
+  priority      BacklogPriority @default(P2_HIGH)
+  status        BacklogStatus   @default(OPEN)
+  reportedBy    String
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status])
+  @@index([unitId])
+}
+
+model PmTemplate {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  name        String
+  unitModel   String
+  intervalHm  Int
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  items       PmTemplateItem[]
+}
+
+model PmTemplateItem {
+  id          String     @id @default(cuid())
+  templateId  String
+  template    PmTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  partId      String
+  part        Part       @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyRequired Int
+
+  @@unique([templateId, partId])
 }
 
 model BinLocation {
@@ -133,7 +231,10 @@ model Part {
 
   interchanges       PartInterchange[]
   stock              InventoryStock?
+  pmTemplateItems    PmTemplateItem[]
   mrItems            MaterialRequestItem[]
+  prItems            PrItem[]
+  poItems            PoItem[]
   grItems            GoodsReceiptItem[]
   giItems            GoodsIssueItem[]
   materialReturns    MaterialReturn[]
@@ -186,7 +287,9 @@ model WorkOrder {
   closedAt           DateTime?
   updatedAt          DateTime           @updatedAt
 
+  backlogs           Backlog[]
   materialRequests   MaterialRequest[]
+  purchaseReqs       PurchaseRequisition[]
   goodsIssues        GoodsIssue[]
   materialReturns    MaterialReturn[]
   stockLedgers       StockLedger[]
@@ -233,9 +336,109 @@ model MaterialRequestItem {
   @@index([partId])
 }
 
+model Vendor {
+  id            String          @id @default(cuid())
+  code          String          @unique
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  leadTimeDays  Int             @default(7)
+  notes         String?
+  createdAt     DateTime        @default(now())
+
+  rfqQuotes     RfqQuote[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseRequisition {
+  id          String      @id @default(cuid())
+  prNumber    String      @unique
+  sourceType  String      @default("MANUAL")
+  workOrderId String?
+  workOrder   WorkOrder?  @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
+  requestedBy String
+  status      PrStatus    @default(SUBMITTED)
+  approvedBy  String?
+  approvedAt  DateTime?
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  items          PrItem[]
+  rfqQuotes      RfqQuote[]
+  purchaseOrders PurchaseOrder[]
+
+  @@index([status])
+  @@index([workOrderId])
+}
+
+model PrItem {
+  id           String              @id @default(cuid())
+  prId         String
+  pr           PurchaseRequisition @relation(fields: [prId], references: [id], onDelete: Cascade)
+  partId       String
+  part         Part                @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyRequested Int
+  notes        String?
+
+  @@index([prId])
+}
+
+model RfqQuote {
+  id            String              @id @default(cuid())
+  prId          String
+  pr            PurchaseRequisition @relation(fields: [prId], references: [id], onDelete: Cascade)
+  vendorId      String
+  vendor        Vendor              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  quotedPrice   String?
+  leadTimeDays  Int                 @default(7)
+  warrantyNotes String?
+  isSelected    Boolean             @default(false)
+  quotedAt      DateTime            @default(now())
+
+  @@index([prId])
+}
+
+model PurchaseOrder {
+  id         String               @id @default(cuid())
+  poNumber   String               @unique
+  prId       String?
+  pr         PurchaseRequisition? @relation(fields: [prId], references: [id], onDelete: SetNull)
+  vendorId   String
+  vendor     Vendor               @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  status     PoStatus             @default(ISSUED)
+  etaDate    DateTime?
+  createdBy  String
+  notes      String?
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  items         PoItem[]
+  goodsReceipts GoodsReceipt[]
+
+  @@index([status])
+  @@index([prId])
+}
+
+model PoItem {
+  id          String        @id @default(cuid())
+  poId        String
+  po          PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  partId      String
+  part        Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyOrdered  Int
+  qtyReceived Int           @default(0)
+  priceNote   String?
+
+  @@index([poId])
+}
+
 model GoodsReceipt {
   id           String             @id @default(cuid())
   grNumber     String             @unique
+  poId         String?
+  po           PurchaseOrder?     @relation(fields: [poId], references: [id], onDelete: SetNull)
   referenceNo  String?
   supplierName String
   receivedBy   String

@@ -1,4 +1,6 @@
-export function generateDocNumber(prefix: "WO" | "MR" | "GR" | "GI" | "RT"): string {
+export function generateDocNumber(
+  prefix: "WO" | "MR" | "GR" | "GI" | "RT" | "ADJ" | "P2H" | "BL" | "PR" | "PO"
+): string {
   const now = new Date();
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, "0");

@@ -62,6 +62,27 @@ const NAV_GROUPS: NavGroup[] = [
           </svg>
         ),
       },
+      {
+        href: "/plant/p2h",
+        label: "P2H & Backlog",
+        shortLabel: "P2H",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M4 5.5 6 7.5 9.5 4M11.5 6H17M4 11l2 2 3.5-3.5M11.5 11.5H17M4 16h13" />
+          </svg>
+        ),
+      },
+      {
+        href: "/plant/pm",
+        label: "Jadwal PM & Part Kit",
+        shortLabel: "PM",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <rect x="3" y="4.5" width="14" height="12.5" rx="1.5" />
+            <path d="M6.5 2.5v3M13.5 2.5v3M3 8.5h14" />
+          </svg>
+        ),
+      },
     ],
   },
   {
@@ -75,6 +96,18 @@ const NAV_GROUPS: NavGroup[] = [
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M10 2.5 17 6v8l-7 3.5L3 14V6l7-3.5Z" />
             <path d="M3 6l7 3.5L17 6M10 9.5v8" />
+          </svg>
+        ),
+      },
+      {
+        href: "/scm/procurement",
+        label: "Procurement (PR/PO)",
+        shortLabel: "PO",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M3 4h2.5l1.5 8.5h8.5L17 6.5H6" />
+            <circle cx="8" cy="15.5" r="1.25" />
+            <circle cx="14.5" cy="15.5" r="1.25" />
           </svg>
         ),
       },

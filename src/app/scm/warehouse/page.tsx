@@ -34,11 +34,27 @@ interface MrRow {
   }>;
 }
 
+interface OpenPoRow {
+  id: string;
+  poNumber: string;
+  status: string;
+  etaDate: string | null;
+  vendor: { name: string };
+  items: Array<{
+    id: string;
+    partId: string;
+    qtyOrdered: number;
+    qtyReceived: number;
+    part: { id: string; partNumber: string; name: string; uom: string };
+  }>;
+}
+
 export default function WarehousePage() {
   const [activeTab, setActiveTab] = useState<"GI" | "GR" | "RETURN">("GI");
   const [parts, setParts] = useState<PartOption[]>([]);
   const [workOrders, setWorkOrders] = useState<WoOption[]>([]);
   const [mrs, setMrs] = useState<MrRow[]>([]);
+  const [openPos, setOpenPos] = useState<OpenPoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -47,6 +63,8 @@ export default function WarehousePage() {
   const [scanCode, setScanCode] = useState("");
 
   const [grForm, setGrForm] = useState({
+    poId: "",
+    poItemId: "",
     supplierName: "",
     referenceNo: "",
     receivedBy: "",
@@ -79,15 +97,17 @@ export default function WarehousePage() {
     setLoading(true);
     setError(null);
     try {
-      const [pRes, woRes, mrRes] = await Promise.all([
+      const [pRes, woRes, mrRes, poRes] = await Promise.all([
         fetch("/api/parts", { cache: "no-store" }),
         fetch("/api/work-orders", { cache: "no-store" }),
         fetch("/api/material-requests", { cache: "no-store" }),
+        fetch("/api/procurement/po", { cache: "no-store" }),
       ]);
-      const [pJson, woJson, mrJson] = await Promise.all([
+      const [pJson, woJson, mrJson, poJson] = await Promise.all([
         pRes.json(),
         woRes.json(),
         mrRes.json(),
+        poRes.json(),
       ]);
       if (!pRes.ok) throw new Error(pJson.error || "Gagal memuat data gudang.");
       setParts(pJson.data);
@@ -96,6 +116,11 @@ export default function WarehousePage() {
       }
       if (mrRes.ok) {
         setMrs(mrJson.data.filter((m: MrRow) => m.status !== "ISSUED" && m.status !== "CANCELLED"));
+      }
+      if (poRes.ok) {
+        setOpenPos(
+          poJson.data.filter((po: OpenPoRow) => po.status === "ISSUED" || po.status === "PARTIALLY_RECEIVED")
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan.");
@@ -138,6 +163,24 @@ export default function WarehousePage() {
     });
   }
 
+  function prefillGrFromPo(po: OpenPoRow, item: OpenPoRow["items"][0]) {
+    const remaining = Math.max(1, item.qtyOrdered - item.qtyReceived);
+    setActiveTab("GR");
+    setGrForm((prev) => ({
+      ...prev,
+      poId: po.id,
+      poItemId: item.id,
+      supplierName: po.vendor.name,
+      referenceNo: po.poNumber,
+      partId: item.partId,
+      qtyReceived: String(remaining),
+    }));
+    setFeedback({
+      type: "ok",
+      text: `Form Goods Receipt diisi dari ${po.poNumber} (${item.part.partNumber}).`,
+    });
+  }
+
   async function handleGrSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -147,17 +190,24 @@ export default function WarehousePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          poId: grForm.poId || null,
           supplierName: grForm.supplierName,
           referenceNo: grForm.referenceNo,
           receivedBy: grForm.receivedBy,
           notes: grForm.notes,
-          items: [{ partId: grForm.partId, qtyReceived: Number(grForm.qtyReceived) }],
+          items: [
+            {
+              partId: grForm.partId,
+              poItemId: grForm.poItemId || null,
+              qtyReceived: Number(grForm.qtyReceived),
+            },
+          ],
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan Goods Receipt.");
       setFeedback({ type: "ok", text: `Goods Receipt ${json.data.grNumber} berhasil dicatat dan stok bertambah.` });
-      setGrForm({ supplierName: "", referenceNo: "", receivedBy: "", partId: "", qtyReceived: "1", notes: "" });
+      setGrForm({ poId: "", poItemId: "", supplierName: "", referenceNo: "", receivedBy: "", partId: "", qtyReceived: "1", notes: "" });
       await loadData();
     } catch (err) {
       setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal menyimpan GR." });
@@ -233,7 +283,7 @@ export default function WarehousePage() {
           Operasional Gudang (GR / GI / Retur)
         </h1>
         <p className="mt-1 text-sm text-[#4f5663]">
-          Setiap transaksi langsung memperbarui saldo stok dan menulis catatan immutable ke Kartu Stok.
+          Terima barang dari PO terbuka, keluarkan part ke WO berdasarkan MR, dan kelola retur gudang.
         </p>
       </div>
 
@@ -267,7 +317,7 @@ export default function WarehousePage() {
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Jenis transaksi gudang">
         {[
           { key: "GI" as const, label: "Goods Issue (Keluar ke WO)" },
-          { key: "GR" as const, label: "Goods Receipt (Barang Masuk)" },
+          { key: "GR" as const, label: `Goods Receipt (${openPos.length} PO Menunggu)` },
           { key: "RETURN" as const, label: "Material Return (Retur dari WO)" },
         ].map((t) => (
           <button
@@ -289,7 +339,7 @@ export default function WarehousePage() {
 
       {loading && (
         <div className="rounded border border-[#d8d5cc] bg-white p-6 text-sm text-[#4f5663]">
-          Memuat data stok gudang dan antrean Material Request...
+          Memuat data stok gudang, antrean MR, dan PO terbuka...
         </div>
       )}
 
@@ -445,59 +495,118 @@ export default function WarehousePage() {
             )}
           </div>
 
-          {/* Antrean MR Terbuka (Klik untuk isi GI cepat) */}
+          {/* Panel Kanan: Antrean PO Terbuka (saat GR) atau Antrean MR Terbuka (saat GI/Retur) */}
           <aside className="rounded border border-[#d8d5cc] bg-white lg:col-span-5">
-            <div className="border-b border-[#ebe9e2] px-4 py-3">
-              <h2 className="text-sm font-bold text-[#16191d]">
-                Antrean Material Request Terbuka
-              </h2>
-              <p className="text-xs text-[#4f5663]">
-                Klik item untuk langsung mengisi form Goods Issue
-              </p>
-            </div>
-            {mrs.length === 0 ? (
-              <div className="p-5 text-sm text-[#4f5663]">
-                Tidak ada MR terbuka yang menunggu pengeluaran barang.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#ebe9e2]">
-                {mrs.map((mr) => (
-                  <div key={mr.id} className="p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-[#16191d]">
-                        {mr.mrNumber} ({mr.workOrder.woNumber})
-                      </span>
-                      <StatusBadge status={mr.status} />
-                    </div>
-                    <div className="mt-2 space-y-1.5">
-                      {mr.items.map((item) => {
-                        const rem = item.qtyRequested - item.qtyIssued;
-                        return (
-                          <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-[#f9f8f5] p-2 text-xs">
-                            <div className="min-w-0">
-                              <div className="font-mono font-semibold text-[#16191d]">
-                                {item.part.partNumber}
-                              </div>
-                              <div className="truncate text-[#4f5663]">{item.part.name}</div>
-                            </div>
-                            {rem > 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => prefillGiFromMr(mr, item)}
-                                className="min-h-9 shrink-0 rounded bg-[#d97706] px-2.5 font-semibold text-white hover:bg-[#b45309]"
-                              >
-                                Issue ({rem})
-                              </button>
-                            ) : (
-                              <span className="font-mono text-[#15803d]">SELESAI</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+            {activeTab === "GR" ? (
+              <>
+                <div className="border-b border-[#ebe9e2] px-4 py-3">
+                  <h2 className="text-sm font-bold text-[#16191d]">
+                    Antrean PO Terbuka (Menunggu Barang)
+                  </h2>
+                  <p className="text-xs text-[#4f5663]">
+                    Klik item untuk langsung mengisi form Goods Receipt dari PO
+                  </p>
+                </div>
+                {openPos.length === 0 ? (
+                  <div className="p-5 text-sm text-[#4f5663]">
+                    Tidak ada PO terbuka saat ini. Anda tetap bisa mencatat GR manual di form sebelah kiri.
                   </div>
-                ))}
-              </div>
+                ) : (
+                  <div className="divide-y divide-[#ebe9e2]">
+                    {openPos.map((po) => (
+                      <div key={po.id} className="p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#16191d]">
+                            {po.poNumber} ({po.vendor.name})
+                          </span>
+                          <StatusBadge status={po.status} />
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          {po.items.map((item) => {
+                            const rem = item.qtyOrdered - item.qtyReceived;
+                            return (
+                              <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-[#f9f8f5] p-2 text-xs">
+                                <div className="min-w-0">
+                                  <div className="font-mono font-semibold text-[#16191d]">
+                                    {item.part.partNumber}
+                                  </div>
+                                  <div className="truncate text-[#4f5663]">{item.part.name}</div>
+                                </div>
+                                {rem > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => prefillGrFromPo(po, item)}
+                                    className="min-h-9 shrink-0 rounded bg-[#15803d] px-2.5 font-semibold text-white hover:bg-[#166534]"
+                                  >
+                                    Terima ({rem})
+                                  </button>
+                                ) : (
+                                  <span className="font-mono text-[#15803d]">PENUH</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="border-b border-[#ebe9e2] px-4 py-3">
+                  <h2 className="text-sm font-bold text-[#16191d]">
+                    Antrean Material Request Terbuka
+                  </h2>
+                  <p className="text-xs text-[#4f5663]">
+                    Klik item untuk langsung mengisi form Goods Issue
+                  </p>
+                </div>
+                {mrs.length === 0 ? (
+                  <div className="p-5 text-sm text-[#4f5663]">
+                    Tidak ada MR terbuka yang menunggu pengeluaran barang.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#ebe9e2]">
+                    {mrs.map((mr) => (
+                      <div key={mr.id} className="p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#16191d]">
+                            {mr.mrNumber} ({mr.workOrder.woNumber})
+                          </span>
+                          <StatusBadge status={mr.status} />
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          {mr.items.map((item) => {
+                            const rem = item.qtyRequested - item.qtyIssued;
+                            return (
+                              <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-[#f9f8f5] p-2 text-xs">
+                                <div className="min-w-0">
+                                  <div className="font-mono font-semibold text-[#16191d]">
+                                    {item.part.partNumber}
+                                  </div>
+                                  <div className="truncate text-[#4f5663]">{item.part.name}</div>
+                                </div>
+                                {rem > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => prefillGiFromMr(mr, item)}
+                                    className="min-h-9 shrink-0 rounded bg-[#d97706] px-2.5 font-semibold text-white hover:bg-[#b45309]"
+                                  >
+                                    Issue ({rem})
+                                  </button>
+                                ) : (
+                                  <span className="font-mono text-[#15803d]">SELESAI</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </aside>
         </div>

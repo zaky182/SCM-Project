@@ -83,6 +83,29 @@ const NAV_GROUPS: NavGroup[] = [
           </svg>
         ),
       },
+      {
+        href: "/plant/assets",
+        label: "Komponen & Tyre",
+        shortLabel: "KT",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <circle cx="10" cy="10" r="6.5" />
+            <circle cx="10" cy="10" r="2.25" />
+            <path d="M10 3.5v2M10 14.5v2M3.5 10h2M14.5 10h2" />
+          </svg>
+        ),
+      },
+      {
+        href: "/plant/fuel",
+        label: "Fuel & Lubricant",
+        shortLabel: "FL",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M4 16.5h9V4.5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12Z" />
+            <path d="M6.5 7h4M13 7h2l1.5 2v5a1 1 0 0 1-2 0v-3.5H13" />
+          </svg>
+        ),
+      },
     ],
   },
   {
@@ -119,6 +142,18 @@ const NAV_GROUPS: NavGroup[] = [
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M3 7.5 10 3l7 4.5v9H3v-9Z" />
             <path d="M7 16.5v-5h6v5" />
+          </svg>
+        ),
+      },
+      {
+        href: "/scm/core-returns",
+        label: "Core / Scrap Return",
+        shortLabel: "CR",
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M4 10a6 6 0 0 1 10.2-4.2L16 7.5" />
+            <path d="M16 4v3.5h-3.5M16 10a6 6 0 0 1-10.2 4.2L4 12.5" />
+            <path d="M4 16v-3.5h3.5" />
           </svg>
         ),
       },

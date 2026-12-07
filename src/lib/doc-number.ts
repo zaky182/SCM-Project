@@ -1,5 +1,5 @@
 export function generateDocNumber(
-  prefix: "WO" | "MR" | "GR" | "GI" | "RT" | "ADJ" | "P2H" | "BL" | "PR" | "PO"
+  prefix: "WO" | "MR" | "GR" | "GI" | "RT" | "ADJ" | "P2H" | "BL" | "PR" | "PO" | "FL" | "CR"
 ): string {
   const now = new Date();
   const yyyy = now.getFullYear();

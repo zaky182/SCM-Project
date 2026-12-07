@@ -55,6 +55,16 @@ export async function PATCH(
               "Emergency WO memerlukan post-approval dari Plant Supervisor/Manager sebelum ditutup."
             );
           }
+
+          const pendingCoreCount = await tx.coreReturn.count({
+            where: { workOrderId: existing.id, status: "PENDING" },
+          });
+          if (pendingCoreCount > 0) {
+            throw new Error(
+              `Masih ada ${pendingCoreCount} kewajiban Core/Scrap Return yang belum diserahkan ke Gudang SCM.`
+            );
+          }
+
           data.closedAt = now;
 
           // Lepaskan sisa reservasi stok yang belum terpakai saat WO ditutup

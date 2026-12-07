@@ -151,6 +151,24 @@ export async function POST(request: NextRequest) {
             notes: `Dikeluarkan untuk ${wo.woNumber} (Diterima: ${parsed.receivedBy})`,
           },
         });
+
+        // Jika part wajib Core Return, buat kewajiban serah terima barang bekas otomatis
+        const partInfo = await tx.part.findUnique({
+          where: { id: item.partId },
+          select: { requiresCoreReturn: true },
+        });
+        if (partInfo?.requiresCoreReturn) {
+          await tx.coreReturn.create({
+            data: {
+              docNumber: generateDocNumber("CR"),
+              workOrderId: wo.id,
+              partId: item.partId,
+              qtyRequired: item.qtyIssued,
+              status: "PENDING",
+              conditionNotes: `Otomatis dari ${giNumber}`,
+            },
+          });
+        }
       }
 
       // Perbarui status MR jika terhubung

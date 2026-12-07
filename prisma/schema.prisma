@@ -102,6 +102,28 @@ enum PoStatus {
   CANCELLED
 }
 
+enum ComponentStatus {
+  INSTALLED
+  IN_WORKSHOP
+  REBUILDING
+  SPARE_READY
+  SCRAPPED
+}
+
+enum TyreStatus {
+  MOUNTED
+  SPARE
+  RETREAD
+  SCRAP
+}
+
+enum CoreReturnStatus {
+  PENDING
+  RECEIVED_AT_WAREHOUSE
+  SENT_TO_REBUILD
+  SCRAPPED
+}
+
 model Unit {
   id           String      @id @default(cuid())
   code         String      @unique
@@ -121,6 +143,9 @@ model Unit {
   workOrders     WorkOrder[]
   p2hInspections P2hInspection[]
   backlogs       Backlog[]
+  components     UnitComponent[]
+  tyres          Tyre[]
+  fuelLogs       FuelLog[]
 
   @@index([status])
 }
@@ -238,6 +263,7 @@ model Part {
   grItems            GoodsReceiptItem[]
   giItems            GoodsIssueItem[]
   materialReturns    MaterialReturn[]
+  coreReturns        CoreReturn[]
   ledgerEntries      StockLedger[]
 
   @@index([category])
@@ -292,6 +318,7 @@ model WorkOrder {
   purchaseReqs       PurchaseRequisition[]
   goodsIssues        GoodsIssue[]
   materialReturns    MaterialReturn[]
+  coreReturns        CoreReturn[]
   stockLedgers       StockLedger[]
 
   @@index([status])
@@ -526,4 +553,81 @@ model StockLedger {
 
   @@index([partId, createdAt(sort: Desc)])
   @@index([refNumber])
+}
+
+model UnitComponent {
+  id                 String          @id @default(cuid())
+  serialNumber       String          @unique
+  name               String
+  componentType      String
+  unitId             String?
+  unit               Unit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  installedAtHm      Float?
+  componentHm        Float           @default(0)
+  overhaulIntervalHm Int             @default(6000)
+  status             ComponentStatus @default(INSTALLED)
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([unitId])
+  @@index([status])
+}
+
+model Tyre {
+  id           String     @id @default(cuid())
+  serialNumber String     @unique
+  brand        String
+  size         String
+  unitId       String?
+  unit         Unit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  position     String?
+  treadDepthMm Float      @default(20)
+  installedHm  Float?
+  totalHm      Float      @default(0)
+  status       TyreStatus @default(MOUNTED)
+  scrapReason  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([unitId])
+  @@index([status])
+}
+
+model FuelLog {
+  id         String   @id @default(cuid())
+  docNumber  String   @unique
+  unitId     String
+  unit       Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  fluidType  String   @default("SOLAR")
+  liters     Float
+  hmReading  Float
+  hmDelta    Float?
+  fuelRatio  Float?
+  filledBy   String
+  notes      String?
+  filledAt   DateTime @default(now())
+
+  @@index([unitId, filledAt(sort: Desc)])
+}
+
+model CoreReturn {
+  id             String           @id @default(cuid())
+  docNumber      String           @unique
+  workOrderId    String
+  workOrder      WorkOrder        @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  partId         String
+  part           Part             @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qtyRequired    Int
+  qtyReturned    Int              @default(0)
+  status         CoreReturnStatus @default(PENDING)
+  conditionNotes String?
+  returnedBy     String?
+  receivedBy     String?
+  returnedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status])
+  @@index([workOrderId])
 }

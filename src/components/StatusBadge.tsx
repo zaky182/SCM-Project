@@ -42,6 +42,20 @@ const STYLES: Record<string, string> = {
   REJECTED: "bg-[#fee2e2] text-[#7f1d1d] border-[#fca5a5]",
   PARTIALLY_RECEIVED: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
   RECEIVED: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+
+  INSTALLED: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+  IN_WORKSHOP: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  REBUILDING: "bg-[#dbeafe] text-[#1e3a8a] border-[#93c5fd]",
+  SPARE_READY: "bg-[#e0e7ff] text-[#312e81] border-[#a5b4fc]",
+  SCRAPPED: "bg-[#f3f4f6] text-[#4b5563] border-[#d1d5db]",
+
+  MOUNTED: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+  SPARE: "bg-[#dbeafe] text-[#1e3a8a] border-[#93c5fd]",
+  RETREAD: "bg-[#fef3c7] text-[#78350f] border-[#fcd34d]",
+  SCRAP: "bg-[#fee2e2] text-[#7f1d1d] border-[#fca5a5]",
+
+  RECEIVED_AT_WAREHOUSE: "bg-[#dcfce7] text-[#14532d] border-[#86efac]",
+  SENT_TO_REBUILD: "bg-[#dbeafe] text-[#1e3a8a] border-[#93c5fd]",
 };
 
 const LABELS: Record<string, string> = {
@@ -79,6 +93,17 @@ const LABELS: Record<string, string> = {
   REJECTED: "DITOLAK",
   PARTIALLY_RECEIVED: "TERIMA PARSIAL",
   RECEIVED: "DITERIMA PENUH",
+  INSTALLED: "TERPASANG",
+  IN_WORKSHOP: "DI WORKSHOP",
+  REBUILDING: "REBUILD",
+  SPARE_READY: "SPARE READY",
+  SCRAPPED: "SCRAP",
+  MOUNTED: "TERPASANG",
+  SPARE: "SPARE",
+  RETREAD: "VULKANISIR",
+  SCRAP: "SCRAP",
+  RECEIVED_AT_WAREHOUSE: "DITERIMA GUDANG",
+  SENT_TO_REBUILD: "KIRIM REBUILD",
 };
 
 export function StatusBadge({ status }: { status: string }) {

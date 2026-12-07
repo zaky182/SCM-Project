@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
+import { QrCameraModal } from "@/components/QrCameraModal";
 
 interface PartOption {
   id: string;
@@ -11,6 +12,7 @@ interface PartOption {
   uom: string;
   qtyOnHand: number;
   qtyAvailable: number;
+  interchanges?: Array<{ altPartNumber: string; brand: string | null }>;
 }
 
 interface WoOption {
@@ -65,6 +67,7 @@ export default function WarehousePage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [scanCode, setScanCode] = useState("");
+  const [showCamera, setShowCamera] = useState(false);
 
   const [grForm, setGrForm] = useState({
     poId: "",
@@ -146,17 +149,103 @@ export default function WarehousePage() {
     loadData();
   }, [loadData]);
 
-  function handleScanLookup(code: string) {
-    setScanCode(code);
-    const trimmed = code.trim().toUpperCase();
-    if (!trimmed) return;
-    const found = parts.find((p) => p.partNumber.toUpperCase() === trimmed);
-    if (found) {
-      if (activeTab === "GI") setGiForm((prev) => ({ ...prev, partId: found.id }));
-      if (activeTab === "GR") setGrForm((prev) => ({ ...prev, partId: found.id }));
-      if (activeTab === "RETURN") setRetForm((prev) => ({ ...prev, partId: found.id }));
-      setFeedback({ type: "ok", text: `QR/Part ditemukan: ${found.partNumber} (${found.name})` });
+  const scanSuggestions = React.useMemo(() => {
+    const q = scanCode.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return parts
+      .filter(
+        (p) =>
+          p.partNumber.toLowerCase().includes(q) ||
+          p.name.toLowerCase().includes(q) ||
+          (p.interchanges ?? []).some((ic) => ic.altPartNumber.toLowerCase().includes(q))
+      )
+      .slice(0, 6);
+  }, [scanCode, parts]);
+
+  function applyPartSelection(found: PartOption, clearInput = true) {
+    if (activeTab === "GI") setGiForm((prev) => ({ ...prev, partId: found.id }));
+    if (activeTab === "GR") setGrForm((prev) => ({ ...prev, partId: found.id }));
+    if (activeTab === "RETURN") setRetForm((prev) => ({ ...prev, partId: found.id }));
+    if (clearInput) setScanCode("");
+    setFeedback({
+      type: "ok",
+      text: `Spare part dipilih: ${found.partNumber} (${found.name}) | On-Hand: ${found.qtyOnHand} ${found.uom}`,
+    });
+  }
+
+  function resolveScannedCode(rawCode: string, notifyNotFound = false) {
+    const trimmed = rawCode.trim();
+    const upper = trimmed.toUpperCase();
+    if (!upper) return;
+
+    // 1. Cek kecocokan persis dengan Part Number atau Interchange
+    const exactPart = parts.find(
+      (p) =>
+        p.partNumber.toUpperCase() === upper ||
+        (p.interchanges ?? []).some((ic) => ic.altPartNumber.toUpperCase() === upper)
+    );
+    if (exactPart) {
+      applyPartSelection(exactPart, true);
+      return;
     }
+
+    // 2. Cek kecocokan dengan Nomor Work Order (WO-...)
+    const matchedWo = workOrders.find((w) => w.woNumber.toUpperCase() === upper);
+    if (matchedWo) {
+      setActiveTab("GI");
+      setGiForm((prev) => ({ ...prev, workOrderId: matchedWo.id }));
+      setScanCode("");
+      setFeedback({
+        type: "ok",
+        text: `Work Order dipilih pada tab Goods Issue: ${matchedWo.woNumber} (${matchedWo.unit?.code ?? "WORKSHOP"})`,
+      });
+      return;
+    }
+
+    // 3. Cek kecocokan dengan Nomor PO terbuka (PO-...)
+    const matchedPo = openPos.find((po) => po.poNumber.toUpperCase() === upper);
+    if (matchedPo) {
+      setActiveTab("GR");
+      setGrForm((prev) => ({
+        ...prev,
+        poId: matchedPo.id,
+        supplierName: matchedPo.vendor.name,
+        referenceNo: matchedPo.poNumber,
+      }));
+      setScanCode("");
+      setFeedback({
+        type: "ok",
+        text: `Purchase Order dipilih pada tab Goods Receipt: ${matchedPo.poNumber} (${matchedPo.vendor.name})`,
+      });
+      return;
+    }
+
+    // 4. Jika submit (Enter / tombol Cari) dan ada tepat 1 kandidat part, pilih otomatis
+    if (notifyNotFound) {
+      const partialMatches = parts.filter(
+        (p) =>
+          p.partNumber.toUpperCase().includes(upper) ||
+          p.name.toUpperCase().includes(upper)
+      );
+      if (partialMatches.length === 1) {
+        applyPartSelection(partialMatches[0], true);
+        return;
+      }
+      setFeedback({
+        type: "err",
+        text: `Kode "${trimmed}" tidak ditemukan di Katalog Part, WO aktif, maupun PO terbuka.`,
+      });
+    }
+  }
+
+  function handleScanChange(code: string) {
+    setScanCode(code);
+    resolveScannedCode(code, false);
+  }
+
+  function handleScanSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    resolveScannedCode(scanCode, true);
   }
 
   function prefillGiFromMr(mr: MrRow, item: MrRow["items"][0]) {
@@ -312,19 +401,70 @@ export default function WarehousePage() {
         </p>
       </div>
 
-      {/* Input Scanner USB / QR Cepat */}
-      <div className="rounded border border-[#d8d5cc] bg-white p-4">
-        <label htmlFor="qr-scanner" className="mb-1 block text-xs font-semibold text-[#16191d]">
-          Scan Barcode / QR Part Number (USB Scanner atau ketik manual)
+      {/* Input Scanner USB / Kamera HP / Pencarian Cepat */}
+      <form onSubmit={handleScanSubmit} className="relative rounded border border-[#d8d5cc] bg-white p-4">
+        <label htmlFor="qr-scanner" className="mb-1.5 block text-xs font-semibold text-[#16191d]">
+          Scan Barcode / QR (Part Number, Interchange, No. WO, atau No. PO)
         </label>
-        <input
-          id="qr-scanner"
-          placeholder="Arahkan kursor ke sini lalu scan label QR part..."
-          value={scanCode}
-          onChange={(e) => handleScanLookup(e.target.value)}
-          className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm"
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id="qr-scanner"
+            autoComplete="off"
+            placeholder="Scan dengan USB scanner, ketik kode/nama part lalu Enter, atau klik Scan Kamera..."
+            value={scanCode}
+            onChange={(e) => handleScanChange(e.target.value)}
+            className="min-h-11 flex-1 rounded border border-[#d8d5cc] px-3 font-mono text-sm"
+          />
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="min-h-11 rounded border border-[#1c2229] bg-white px-4 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+            >
+              Cari / Pilih
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCamera(true)}
+              className="min-h-11 rounded bg-[#1c2229] px-4 text-xs font-semibold text-white hover:bg-[#27303a]"
+            >
+              Scan Kamera
+            </button>
+          </div>
+        </div>
+
+        {/* Dropdown Saran Instan saat mengetik */}
+        {scanSuggestions.length > 0 && (
+          <ul
+            aria-label="Hasil pencarian spare part"
+            className="mt-2 divide-y divide-[#ebe9e2] rounded border border-[#d8d5cc] bg-[#faf9f6]"
+          >
+            {scanSuggestions.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => applyPartSelection(p, true)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-[#ebe9e2]"
+                >
+                  <div>
+                    <span className="font-mono font-bold text-[#16191d]">{p.partNumber}</span>{" "}
+                    <span className="text-[#4f5663]">{p.name}</span>
+                  </div>
+                  <span className="shrink-0 font-mono text-[#15803d]">
+                    Stok: {p.qtyOnHand} {p.uom}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </form>
+
+      {showCamera && (
+        <QrCameraModal
+          onDetected={(decoded) => resolveScannedCode(decoded, true)}
+          onClose={() => setShowCamera(false)}
         />
-      </div>
+      )}
 
       {feedback && (
         <div

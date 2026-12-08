@@ -51,6 +51,14 @@ export function PrintDocumentFrame({
       .catch(() => setQrUrl(""));
   }, [docNumber]);
 
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = docNumber;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [docNumber]);
+
   return (
     <div className="space-y-4">
       {/* Toolbar Cetak (hilang saat print) */}

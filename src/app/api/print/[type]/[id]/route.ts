@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_PROFILE = {
   id: "default",
-  companyName: "PT HML OPERASIONAL SITE",
+  companyName: "PT HARAPAN MITRA LESTARI",
   tagline: "Plant Maintenance & Supply Chain Management",
   address: "Alamat Site / Kantor belum diatur",
   phone: "",

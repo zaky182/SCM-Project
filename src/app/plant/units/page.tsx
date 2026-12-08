@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ImportExcelModal } from "@/components/ImportExcelModal";
 
 interface UnitRow {
   id: string;
@@ -22,6 +23,7 @@ export default function UnitsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [hmTarget, setHmTarget] = useState<UnitRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<string | null>(null);
@@ -149,16 +151,25 @@ export default function UnitsPage() {
             Daftar alat berat aktif, status operasional, dan pembaruan hourmeter harian.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setFormMsg(null);
-            setShowAdd((v) => !v);
-          }}
-          className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309]"
-        >
-          {showAdd ? "Tutup Form" : "Tambah Unit Baru"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowImport(true)}
+            className="min-h-11 rounded border border-[#1c2229] bg-white px-4 text-sm font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+          >
+            Import Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFormMsg(null);
+              setShowAdd((v) => !v);
+            }}
+            className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white hover:bg-[#b45309]"
+          >
+            {showAdd ? "Tutup Form" : "Tambah Unit Baru"}
+          </button>
+        </div>
       </div>
 
       {showAdd && (
@@ -518,6 +529,16 @@ export default function UnitsPage() {
             </div>
           </form>
         </div>
+      )}
+      {showImport && (
+        <ImportExcelModal
+          title="Import / Update Master Unit & HM dari Excel"
+          description="Unit dengan kode_unit baru akan dibuat otomatis. Unit yang sudah ada akan diperbarui datanya dan perubahan HM otomatis tercatat di Log HM."
+          templateUrl="/api/import/template?type=units"
+          importUrl="/api/import/units"
+          onSuccess={loadUnits}
+          onClose={() => setShowImport(false)}
+        />
       )}
     </div>
   );

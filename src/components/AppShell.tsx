@@ -240,9 +240,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <path d="M3 5.5h14M3 10h14M3 14.5h14" />
             </svg>
           </button>
-          <span className="font-mono text-sm font-semibold tracking-tight text-white">
-            PLANTSCM <span className="text-[#f59e0b]">ERP</span>
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white p-1">
+              <img
+                src="/company-logo.png"
+                alt="Logo PT Harapan Mitra Lestari"
+                width={24}
+                height={24}
+                className="h-6 w-6 object-contain"
+              />
+            </span>
+            <div className="leading-tight">
+              <div className="font-mono text-xs font-bold tracking-tight text-white">
+                HML <span className="text-[#f59e0b]">ERP</span>
+              </div>
+              <div className="text-[10px] text-[#a5b0bd]">PT Harapan Mitra Lestari</div>
+            </div>
+          </div>
         </div>
         <span className="font-mono text-xs text-[#a5b0bd]">SINGLE-SITE</span>
       </header>
@@ -259,9 +273,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
           <nav className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-[#1c2229] text-white">
             <div className="flex h-14 items-center justify-between border-b border-[#2c3540] px-4">
-              <span className="font-mono text-sm font-semibold tracking-tight">
-                PLANTSCM <span className="text-[#f59e0b]">ERP</span>
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white p-1">
+                  <img
+                    src="/company-logo.png"
+                    alt="Logo PT Harapan Mitra Lestari"
+                    width={24}
+                    height={24}
+                    className="h-6 w-6 object-contain"
+                  />
+                </span>
+                <div className="leading-tight">
+                  <div className="font-mono text-xs font-bold tracking-tight text-white">
+                    HML <span className="text-[#f59e0b]">ERP</span>
+                  </div>
+                  <div className="text-[10px] text-[#a5b0bd]">PT Harapan Mitra Lestari</div>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -322,20 +350,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           collapsed ? "w-[72px]" : "w-64"
         }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#2c3540] px-3.5">
-          {!collapsed && (
-            <div className="truncate">
-              <span className="font-mono text-sm font-semibold tracking-tight text-white">
-                PLANTSCM <span className="text-[#f59e0b]">ERP</span>
+        <div className="flex min-h-16 items-center justify-between gap-2 border-b border-[#2c3540] px-3">
+          {!collapsed ? (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-white p-1">
+                <img
+                  src="/company-logo.png"
+                  alt="Logo PT Harapan Mitra Lestari"
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 object-contain"
+                />
               </span>
+              <div className="min-w-0 leading-tight">
+                <div className="truncate font-mono text-xs font-bold tracking-tight text-white">
+                  HML <span className="text-[#f59e0b]">ERP</span>
+                </div>
+                <div className="truncate text-[10px] text-[#a5b0bd]">
+                  PT Harapan Mitra Lestari
+                </div>
+              </div>
             </div>
+          ) : (
+            <span className="mx-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white p-1">
+              <img
+                src="/company-logo.png"
+                alt="Logo PT Harapan Mitra Lestari"
+                width={24}
+                height={24}
+                className="h-6 w-6 object-contain"
+              />
+            </span>
           )}
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-            className="inline-flex h-9 w-9 items-center justify-center rounded border border-[#323d4a] text-[#cbd2d9] hover:bg-[#27303a] hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#323d4a] text-[#cbd2d9] hover:bg-[#27303a] hover:text-white"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4">
               {collapsed ? <path d="M7.5 4.5 13 10l-5.5 5.5" /> : <path d="M12.5 4.5 7 10l5.5 5.5" />}
@@ -391,11 +443,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="border-t border-[#2c3540] px-3.5 py-3 text-xs text-[#8c98a6]">
           {!collapsed ? (
             <div>
-              <div className="font-mono text-[11px] text-[#cbd2d9]">SINGLE-SITE OPS</div>
+              <div className="font-mono text-[11px] text-[#cbd2d9]">PT HARAPAN MITRA LESTARI</div>
               <div>Plant Maintenance + SCM</div>
             </div>
           ) : (
-            <div className="text-center font-mono text-[10px] text-[#cbd2d9]">SITE</div>
+            <div className="text-center font-mono text-[10px] text-[#cbd2d9]">HML</div>
           )}
         </div>
       </aside>

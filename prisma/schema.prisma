@@ -634,7 +634,7 @@ model CoreReturn {
 
 model CompanyProfile {
   id          String   @id @default("default")
-  companyName String   @default("PT HML OPERASIONAL SITE")
+  companyName String   @default("PT HARAPAN MITRA LESTARI")
   tagline     String?  @default("Plant Maintenance & Supply Chain Management")
   address     String?  @default("Alamat Site / Kantor belum diatur")
   phone       String?

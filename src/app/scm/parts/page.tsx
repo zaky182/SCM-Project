@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { QrLabelModal } from "@/components/QrLabelModal";
+import { ImportExcelModal } from "@/components/ImportExcelModal";
 
 interface BinRow {
   id: string;
@@ -41,6 +42,7 @@ export default function PartsPage() {
 
   const [showAddPart, setShowAddPart] = useState(false);
   const [showAddBin, setShowAddBin] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [qrTarget, setQrTarget] = useState<PartRow | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<PartRow | null>(null);
   const [editTarget, setEditTarget] = useState<PartRow | null>(null);
@@ -260,6 +262,13 @@ export default function PartsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowImport(true)}
+            className="min-h-11 rounded border border-[#1c2229] bg-white px-4 text-sm font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
+          >
+            Import Excel
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -716,6 +725,17 @@ export default function PartsPage() {
           partName={qrTarget.name}
           binCode={qrTarget.binLocation?.code ?? "-"}
           onClose={() => setQrTarget(null)}
+        />
+      )}
+
+      {showImport && (
+        <ImportExcelModal
+          title="Import / Update Katalog Part, Bin & Stok dari Excel"
+          description="Lokasi Bin yang belum ada akan dibuat otomatis. Part baru akan ditambahkan; part lama akan diperbarui beserta penyesuaian stoknya ke Kartu Stok."
+          templateUrl="/api/import/template?type=parts"
+          importUrl="/api/import/parts"
+          onSuccess={loadData}
+          onClose={() => setShowImport(false)}
         />
       )}
     </div>

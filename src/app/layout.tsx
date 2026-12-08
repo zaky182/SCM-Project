@@ -3,9 +3,9 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "PlantSCM ERP | Maintenance Alat Berat & Gudang Spare Part",
+  title: "HML ERP | PT Harapan Mitra Lestari - Plant & SCM",
   description:
-    "Sistem ERP operasional Single-Site untuk integrasi Dept. Plant (Work Order, Unit HM/KM) dan Dept. SCM (Warehouse, Reservasi, GR/GI, Kartu Stok).",
+    "Sistem ERP operasional PT Harapan Mitra Lestari untuk integrasi Dept. Plant (Maintenance Alat Berat) dan Dept. SCM (Warehouse & Procurement Spare Part).",
 };
 
 export default function RootLayout({

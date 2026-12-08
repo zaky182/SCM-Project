@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ERP-Plant-SCM-Blueprint-PT-Harapan-Mitra-Lestari</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --maroon: #7a0000;
+      --ink: #16191d;
+      --muted: #4f5663;
+      --border: #d8d5cc;
+      --bg-soft: #f9f8f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: #f4f3ef;
+      line-height: 1.55;
+    }
+    .toolbar {
+      max-width: 210mm;
+      margin: 0 auto 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+    }
+    .toolbar p { margin: 0; font-size: 13px; color: var(--muted); }
+    .btn-print {
+      background: var(--maroon);
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-print:hover { background: #5c0000; }
+    .sheet {
+      max-width: 210mm;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      padding: 20mm 16mm;
+    }
+    .letterhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 3px double var(--maroon);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { height: 52px; width: auto; object-fit: contain; }
+    .brand h1 { margin: 0; font-size: 20px; color: var(--maroon); }
+    .brand .sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .doc-meta { text-align: right; font-size: 12px; color: var(--muted); }
+    .doc-meta strong { color: var(--ink); font-size: 13px; display: block; }
+    h2 {
+      margin-top: 26px;
+      margin-bottom: 10px;
+      font-size: 16px;
+      color: var(--maroon);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      page-break-after: avoid;
+    }
+    h3 { margin-top: 16px; margin-bottom: 8px; font-size: 14px; color: var(--ink); page-break-after: avoid; }
+    p, li { font-size: 12.5px; }
+    .callout {
+      background: var(--bg-soft);
+      border-left: 4px solid var(--maroon);
+      padding: 10px 14px;
+      margin: 12px 0;
+      font-size: 12.5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 12px;
+      page-break-inside: auto;
+    }
+    tr { page-break-inside: avoid; }
+    th, td {
+      border: 1px solid #cfd3d9;
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f3f4f6; font-weight: 700; color: var(--ink); }
+    .diagram-box {
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 12px;
+      margin: 12px 0;
+      background: #ffffff;
+      page-break-inside: avoid;
+      text-align: center;
+    }
+    code {
+      font-family: Consolas, ui-monospace, monospace;
+      font-size: 11.5px;
+      background: #f3f4f6;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .formula {
+      font-family: Consolas, ui-monospace, monospace;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      padding: 6px 10px;
+      margin: 6px 0;
+      font-size: 12px;
+      display: inline-block;
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: #ffffff; padding: 0; }
+      .toolbar { display: none !important; }
+      .sheet { border: none; max-width: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <p>Tunggu sebentar hingga seluruh diagram selesai dirender, lalu klik <strong>Cetak / Simpan PDF</strong> (pilih <em>Save as PDF</em>).</p>
+    <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+
+  <main class="sheet">
+    <header class="letterhead">
+      <div class="brand">
+        <img src="../public/company-logo.png" alt="Logo PT Harapan Mitra Lestari" />
+        <div>
+          <h1>PT HARAPAN MITRA LESTARI</h1>
+          <div class="sub">Blueprint ERP Custom: Dept. Plant (Maintenance) &amp; Dept. SCM (Spare Part)</div>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <strong>SYSTEM BLUEPRINT</strong>
+        Single-Site Heavy Equipment Ops<br />
+        Fullstack TypeScript + PostgreSQL
+      </div>
+    </header>
+
+    <div class="callout">
+      <strong>Konteks Desain:</strong> Operasi <strong>Single-Site</strong> (1 Workshop &amp; 1 Gudang Utama) untuk industri <strong>Alat Berat</strong> (Excavator, Dump Truck, Dozer berbasis HM/KM). Fokus murni pada keunggulan operasional (ketersediaan unit &amp; ketersediaan spare part) tanpa modul Finance/Accounting/GL. Aplikasi berbasis Web App Responsif (Desktop + Mobile Web dengan Barcode/QR).
+    </div>
+
+    <h2>1. Gambaran Besar &amp; Alur Bisnis End-to-End</h2>
+    <p>Inti dari ERP ini adalah <strong>sinkronisasi real-time antara kebutuhan perbaikan unit (Plant) dan ketersediaan suku cadang (SCM)</strong> dengan prinsip <strong>Strict WO-Driven + Jalur Darurat</strong>. Tidak ada spare part keluar tanpa keterkaitan yang jelas ke aktivitas kerja (Work Order / Cost Center Workshop).</p>
+
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart LR
+    subgraph PLANT["Dept. Plant (Maintenance)"]
+        P2H["P2H / Daily Check"] --> BL["Backlog Management"]
+        HM["Update HM/KM Harian"] --> PM["Jadwal PM &amp; Overhaul"]
+        BD["Laporan Breakdown"] --> WO["Work Order (WO)"]
+        BL --> WO
+        PM --> WO
+        WO --> MR["Material Request (MR)"]
+        WO --> EXEC["Eksekusi Mekanik &amp; Close WO"]
+        TYRE["Tyre &amp; Fuel/Lubricant"] -.-> HM
+    end
+
+    subgraph SCM["Dept. SCM (Warehouse &amp; Procurement)"]
+        MR --> CHK{"Cek Stok Gudang"}
+        CHK -- "Stok Tersedia" --> RES["Reservasi / Picking"]
+        RES --> GI["Goods Issue (GI) + Scan QR"]
+        CHK -- "Stok Kosong / Min" --> PR["Purchase Requisition (PR)"]
+        PR --> RFQ["RFQ &amp; Bandingkan Vendor"]
+        RFQ --> PO["Purchase Order (PO) + ETA"]
+        PO --> GR["Goods Receipt (GR) + QC"]
+        GR --> RES
+        GI --> RET["Retur Part / Core &amp; Scrap Return"]
+    end
+
+    GI --> EXEC
+    PO -. "Update ETA Indent" .-> WO
+    RET -. "Tutup Kewajiban Core" .-> EXEC
+      </div>
+    </div>
+
+    <h3>Alur Jalur Darurat (Emergency Breakdown)</h3>
+    <ol>
+      <li>Mekanik/Supervisor membuat <strong>Emergency WO</strong> (<code>EMERGENCY</code>) melalui Mobile Web.</li>
+      <li>MR otomatis terbuat dengan flag <code>URGENT</code>.</li>
+      <li>Gudang (Warehouse Keeper) dapat langsung melakukan <strong>Goods Issue (GI)</strong> berdasarkan otorisasi Shift Supervisor untuk stok tersedia.</li>
+      <li>Sistem menandai transaksi sebagai <code>PENDING_POST_APPROVAL</code> agar Plant Supervisor/Manager melakukan verifikasi maksimal H+1 (audit trail tetap terjaga).</li>
+    </ol>
+
+    <h2>2. Arsitektur Modul Sistem</h2>
+    <h3>A. Modul Dept. Plant (Maintenance Unit)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">Sub-Modul</th>
+          <th style="width: 46%;">Fitur Utama</th>
+          <th style="width: 30%;">Output / Dampak Operasional</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Master Unit &amp; HM/KM</strong></td>
+          <td>Registrasi aset (Kode Unit, Model, SN, Status: <code>READY</code>, <code>BREAKDOWN</code>, <code>STANDBY</code>, <code>MAINTENANCE</code>), log HM/KM harian, deteksi anomali meteran, dan Import Excel.</td>
+          <td>Dasar pemicu otomatis PM, umur komponen, dan perhitungan PA/MA.</td>
+        </tr>
+        <tr>
+          <td><strong>2. P2H &amp; Backlog</strong></td>
+          <td>Form ceklist digital P2H via Mobile Web oleh Operator. Temuan abnormal otomatis masuk antrean <strong>Backlog</strong> (P1-P3) dengan konversi 1-klik ke WO.</td>
+          <td>Mengurangi unscheduled breakdown; backlog dapat digabung ke jadwal PM.</td>
+        </tr>
+        <tr>
+          <td><strong>3. Work Order (WO)</strong></td>
+          <td>Siklus hidup WO (<code>DRAFT</code> -&gt; <code>OPEN</code> -&gt; <code>WAITING_PART</code> -&gt; <code>IN_PROGRESS</code> -&gt; <code>COMPLETED</code> -&gt; <code>CLOSED</code>). Tipe: PM, Corrective, Emergency, Backlog, Overhaul, Workshop Consumable + Cetak Job Card A4.</td>
+          <td>Kontrol penuh riwayat perbaikan per unit dan gerbang wajib pengeluaran spare part.</td>
+        </tr>
+        <tr>
+          <td><strong>4. Preventive Maintenance (PM)</strong></td>
+          <td>Template servis berkala (PM 250, 500, 1000, 2000 HM) lengkap dengan <strong>Part Kit standar</strong>. Peringatan otomatis H-50 HM &amp; generate WO + MR otomatis.</td>
+          <td>Memungkinkan SCM melakukan reservasi/pengadaan part PM sebelum unit masuk workshop.</td>
+        </tr>
+        <tr>
+          <td><strong>5. Major Component / Overhaul</strong></td>
+          <td>Tracking Engine, Transmission, Hydraulic Pump, Final Drive dengan HM terpisah, swap antar unit, dan reset HM pasca-overhaul.</td>
+          <td>Mencegah kerusakan fatal dan melacak umur komponen pasca-overhaul.</td>
+        </tr>
+        <tr>
+          <td><strong>6. Tyre Management</strong></td>
+          <td>Tracking ban per Serial Number (SN), posisi roda (FL, FR, RLO, RLI, dll.), tread depth (mm), rotasi, vulkanisir, hingga scrap.</td>
+          <td>Memantau umur pakai ban dan peringatan dini ketebalan alur &le; 5 mm.</td>
+        </tr>
+        <tr>
+          <td><strong>7. Fuel &amp; Lubricant</strong></td>
+          <td>Pencatatan pengisian Solar &amp; pelumas (Oli Engine, Hidrolik, Transmisi, Grease) per unit dikaitkan dengan HM.</td>
+          <td>Menghitung Fuel Ratio (Liter/HM) otomatis dan deteksi kebocoran dini.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>B. Modul Dept. SCM (Warehouse &amp; Procurement)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">Sub-Modul</th>
+          <th style="width: 46%;">Fitur Utama</th>
+          <th style="width: 30%;">Output / Dampak Operasional</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Master Part, Bin &amp; QR</strong></td>
+          <td>Part Number (OEM), Kategori, UoM, <strong>Interchange / Part Pengganti</strong>, Lokasi Bin/Rak, Min-Max/ROP, Import Excel, dan Cetak Label QR.</td>
+          <td>Mempercepat pencarian part dan mencegah false stockout saat part substitusi tersedia.</td>
+        </tr>
+        <tr>
+          <td><strong>2. Warehouse &amp; Inventory</strong></td>
+          <td>Goods Receipt (GR dari PO/manual), Goods Issue (GI berbasis scan Kamera/USB QR ke WO), Stock Adjustment/Opname, dan <strong>Kartu Stok Immutable</strong>.</td>
+          <td>Akurasi stok fisik vs sistem terjaga dengan jejak audit 100%.</td>
+        </tr>
+        <tr>
+          <td><strong>3. Reservasi &amp; Indent</strong></td>
+          <td>MR dari WO otomatis me-reserve stok tersedia; kekurangan otomatis tercatat sebagai Indent/Backorder dan mengubah status WO menjadi <code>WAITING_PART</code>.</td>
+          <td>Plant Planner mengetahui kepastian ketersediaan part sebelum eksekusi perbaikan.</td>
+        </tr>
+        <tr>
+          <td><strong>4. Procurement (PR/RFQ/PO)</strong></td>
+          <td>Purchase Requisition (PR), perbandingan penawaran vendor (RFQ), Purchase Order (PO) dengan <strong>ETA Pengiriman</strong>, Master Vendor, dan Cetak PR/PO A4.</td>
+          <td>Pengadaan transparan, terukur, dan terintegrasi langsung ke Goods Receipt gudang.</td>
+        </tr>
+        <tr>
+          <td><strong>5. Retur &amp; Core Return</strong></td>
+          <td>Material Return (part batal pasang kembali ke stok) dan <strong>Core/Scrap Return</strong> (kewajiban serah terima barang bekas sebelum WO bisa ditutup).</td>
+          <td>Mencegah kebocoran spare part dan menjaga ketersediaan core untuk rebuild.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Siklus Status WO &amp; Matriks Peran (RBAC)</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+stateDiagram-v2
+    [*] --> DRAFT: Plant buat WO
+    DRAFT --> OPEN: Planner Approve
+    OPEN --> WAITING_PART: MR diajukan &amp; ada part indent
+    OPEN --> IN_PROGRESS: Part tersedia &amp; GI selesai
+    WAITING_PART --> IN_PROGRESS: GR masuk &amp; GI ke mekanik
+    IN_PROGRESS --> COMPLETED: Perbaikan selesai &amp; Core Return beres
+    COMPLETED --> CLOSED: Plant Supervisor Verifikasi &amp; Unit READY
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th>Departemen</th>
+          <th>Akses Utama &amp; Wewenang Khusus</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ADMIN</code></td><td>IT / Site Manager</td><td>Akses penuh, kelola user/role, pengaturan Kop Surat &amp; Logo, Dashboard KPI.</td></tr>
+        <tr><td><code>PLANT_MANAGER</code></td><td>Dept. Plant</td><td>Penuh di modul Plant, <strong>Post-Approval Emergency WO</strong>, <strong>Tutup WO</strong>, Dashboard KPI.</td></tr>
+        <tr><td><code>PLANT_PLANNER</code></td><td>Dept. Plant</td><td>Master Unit/HM, WO Reguler, MR, P2H/Backlog, Template PM, Komponen/Tyre/Fuel.</td></tr>
+        <tr><td><code>MECHANIC_OPERATOR</code></td><td>Dept. Plant (Lapangan)</td><td>Mobile Web: P2H harian, Update HM, buat Emergency WO, ajukan MR pada WO aktif.</td></tr>
+        <tr><td><code>SCM_MANAGER</code></td><td>Dept. SCM</td><td>Penuh di modul SCM, <strong>Approve PR</strong>, <strong>Stock Adjustment/Opname</strong>, Master Vendor, KPI SCM.</td></tr>
+        <tr><td><code>PURCHASING</code></td><td>Dept. SCM</td><td>Master Vendor, PR, input perbandingan RFQ, terbitkan PO &amp; ETA, cetak PR/PO.</td></tr>
+        <tr><td><code>WAREHOUSE</code></td><td>Dept. SCM</td><td>Master Part/Bin, cetak QR, GR (terima PO), GI (keluar ke WO), Retur, Core Return, Kartu Stok.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>4. Rancangan Relasi Data Utama (ERD)</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+erDiagram
+    UNIT ||--o{ HM_LOG : "records"
+    UNIT ||--o{ P2H_INSPECTION : "undergoes"
+    UNIT ||--o{ WORK_ORDER : "requires"
+    UNIT ||--o{ UNIT_COMPONENT : "installs"
+    UNIT ||--o{ TYRE : "mounts"
+    UNIT ||--o{ FUEL_LOG : "consumes"
+    P2H_INSPECTION ||--o{ BACKLOG : "generates"
+    BACKLOG ||--o| WORK_ORDER : "converted_to"
+    WORK_ORDER ||--o{ MATERIAL_REQUEST : "requests"
+    MATERIAL_REQUEST ||--o{ MR_ITEM : "contains"
+    MR_ITEM }o--|| PART : "references"
+    PART ||--o{ PART_INTERCHANGE : "equivalent"
+    PART ||--|| INVENTORY_STOCK : "tracked_in"
+    BIN_LOCATION ||--o{ PART : "stores"
+    WORK_ORDER ||--o{ GOODS_ISSUE : "receives"
+    WORK_ORDER ||--o{ MATERIAL_RETURN : "returns"
+    WORK_ORDER ||--o{ CORE_RETURN : "submits_core"
+    PURCHASE_REQUISITION ||--o{ RFQ_QUOTE : "compares"
+    VENDOR ||--o{ PURCHASE_ORDER : "receives"
+    PURCHASE_ORDER ||--o{ GOODS_RECEIPT : "delivered_as"
+    PART ||--o{ STOCK_LEDGER : "audit_trail"
+      </div>
+    </div>
+
+    <h2>5. Dashboard KPI Operasional &amp; Integrasi Power BI</h2>
+    <ul>
+      <li><strong>Physical Availability (PA)</strong>: <span class="formula">PA = ((Available Hours) / (Total Calendar Hours)) x 100%</span></li>
+      <li><strong>Mechanical Availability (MA)</strong>: <span class="formula">MA = (Available Hours / (Available Hours + Breakdown Hours)) x 100%</span></li>
+      <li><strong>MTBF</strong>: Rata-rata jam operasi antar breakdown (<code>Total Available Hours / Jumlah Breakdown</code>).</li>
+      <li><strong>MTTR</strong>: Rata-rata durasi perbaikan hingga unit kembali ready (<code>Total Breakdown Hours / Jumlah Breakdown</code>).</li>
+      <li><strong>Part Fill Rate (SCM)</strong>: Persentase item MR yang langsung terpenuhi dari stok gudang tanpa indent.</li>
+      <li><strong>Lead Time Procurement &amp; Stock Aging</strong>: Rata-rata hari dari PO terbit ke GR diterima per vendor, serta klasifikasi stok diam 90-180 hari (Slow Aging) dan &gt;180 hari (Dead Stock).</li>
+      <li><strong>Integrasi Power BI &amp; Excel</strong>: Seluruh data dapat ditarik ke Power BI melalui Web CSV/API endpoint maupun koneksi langsung ke PostgreSQL, serta ekspor CSV/Excel langsung dari menu Dashboard KPI.</li>
+    </ul>
+
+    <h2>6. Arsitektur Teknis &amp; Deployment (Dokploy)</h2>
+    <ul>
+      <li><strong>Aplikasi</strong>: Next.js 15 (App Router, <code>output: standalone</code>) + TypeScript + Tailwind CSS (Modular Monolith responsif Desktop &amp; Mobile Web).</li>
+      <li><strong>Database &amp; ORM</strong>: PostgreSQL 16 + Prisma ORM 6 dengan transaksi ACID untuk seluruh mutasi stok (<code>StockLedger</code> immutable).</li>
+      <li><strong>Cetak &amp; Barcode/QR</strong>: Cetak PDF A4 berkop surat PT Harapan Mitra Lestari (PO, PR, WO, GI, GR, Retur, Core Return), QR Code label part, dan scan kamera HP/USB scanner (<code>html5-qrcode</code>).</li>
+      <li><strong>Deployment</strong>: Docker multi-stage build (<code>Dockerfile</code>) otomatis sinkronisasi skema (<code>prisma db push</code>) di Dokploy via GitHub.</li>
+    </ul>
+  </main>
+
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+  </script>
+</body>
+</html>

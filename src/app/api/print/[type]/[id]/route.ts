@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { handleApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,14 @@ export async function GET(
 ) {
   try {
     const { type, id } = await context.params;
+    const currentUser = await getCurrentUser();
+    if (currentUser?.role === "VENDOR" && type !== "po") {
+      return NextResponse.json(
+        { error: "Akun Vendor hanya dapat mencetak dokumen Purchase Order miliknya." },
+        { status: 403 }
+      );
+    }
+
     const profile =
       (await prisma.companyProfile.findUnique({ where: { id: "default" } })) ??
       DEFAULT_PROFILE;
@@ -29,7 +38,7 @@ export async function GET(
     let document: unknown = null;
 
     if (type === "po") {
-      document = await prisma.purchaseOrder.findUniqueOrThrow({
+      const po = await prisma.purchaseOrder.findUniqueOrThrow({
         where: { id },
         include: {
           vendor: true,
@@ -45,6 +54,13 @@ export async function GET(
           },
         },
       });
+      if (currentUser?.role === "VENDOR" && po.vendorId !== currentUser.vendorId) {
+        return NextResponse.json(
+          { error: "Anda tidak memiliki izin mengakses Purchase Order vendor lain." },
+          { status: 403 }
+        );
+      }
+      document = po;
     } else if (type === "pr") {
       document = await prisma.purchaseRequisition.findUniqueOrThrow({
         where: { id },

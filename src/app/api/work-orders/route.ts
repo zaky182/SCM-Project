@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateDocNumber } from "@/lib/doc-number";
+import { getWebhookConfig, sendN8nNotification } from "@/lib/notify";
 import { handleApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -114,6 +115,29 @@ export async function POST(request: NextRequest) {
         },
       });
     });
+
+    if (created.isEmergency) {
+      const cfg = await getWebhookConfig();
+      if (cfg.webhookUrl) {
+        await sendN8nNotification({
+          event: "EMERGENCY_WO",
+          recipient: {
+            name: `Plant Supervisor ${cfg.companyName}`,
+            phone: cfg.companyPhone,
+            email: cfg.companyEmail,
+          },
+          subject: `[EMERGENCY WO] ${created.woNumber} (${created.unit?.code ?? "WORKSHOP"})`,
+          whatsappText: `*ALERT EMERGENCY WORK ORDER*\n${cfg.companyName}\n\nNo. WO: *${created.woNumber}*\nUnit: *${created.unit ? `${created.unit.code} (${created.unit.model})` : "WORKSHOP"}*\nKeluhan: ${created.title}\nDibuat oleh: ${created.openedBy}\n\nPerlu Post-Approval di:\n${cfg.appBaseUrl}/plant/work-orders`,
+          data: {
+            woId: created.id,
+            woNumber: created.woNumber,
+            unitCode: created.unit?.code ?? null,
+            title: created.title,
+            openedBy: created.openedBy,
+          },
+        });
+      }
+    }
 
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {

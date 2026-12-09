@@ -124,6 +124,17 @@ enum CoreReturnStatus {
   SCRAPPED
 }
 
+enum UserRole {
+  ADMIN
+  PLANT_MANAGER
+  PLANT_PLANNER
+  MECHANIC_OPERATOR
+  SCM_MANAGER
+  PURCHASING
+  WAREHOUSE
+  VENDOR
+}
+
 model Unit {
   id           String      @id @default(cuid())
   code         String      @unique
@@ -374,8 +385,10 @@ model Vendor {
   notes         String?
   createdAt     DateTime        @default(now())
 
-  rfqQuotes     RfqQuote[]
+  rfqQuotes      RfqQuote[]
+  rfqInvitations RfqInvitation[]
   purchaseOrders PurchaseOrder[]
+  users          User[]
 }
 
 model PurchaseRequisition {
@@ -393,6 +406,7 @@ model PurchaseRequisition {
   updatedAt   DateTime    @updatedAt
 
   items          PrItem[]
+  invitations    RfqInvitation[]
   rfqQuotes      RfqQuote[]
   purchaseOrders PurchaseOrder[]
 
@@ -421,10 +435,31 @@ model RfqQuote {
   quotedPrice   String?
   leadTimeDays  Int                 @default(7)
   warrantyNotes String?
+  fileName      String?
+  fileMimeType  String?
+  fileSize      Int?
+  fileData      Bytes?
+  submittedBy   String?
   isSelected    Boolean             @default(false)
   quotedAt      DateTime            @default(now())
+  updatedAt     DateTime            @default(now()) @updatedAt
 
   @@index([prId])
+  @@index([vendorId])
+}
+
+model RfqInvitation {
+  id         String              @id @default(cuid())
+  prId       String
+  pr         PurchaseRequisition @relation(fields: [prId], references: [id], onDelete: Cascade)
+  vendorId   String
+  vendor     Vendor              @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  deadlineAt DateTime?
+  invitedBy  String
+  invitedAt  DateTime            @default(now())
+
+  @@unique([prId, vendorId])
+  @@index([vendorId])
 }
 
 model PurchaseOrder {
@@ -633,13 +668,46 @@ model CoreReturn {
 }
 
 model CompanyProfile {
-  id          String   @id @default("default")
-  companyName String   @default("PT HARAPAN MITRA LESTARI")
-  tagline     String?  @default("Plant Maintenance & Supply Chain Management")
-  address     String?  @default("Alamat Site / Kantor belum diatur")
-  phone       String?
-  email       String?
-  logoUrl     String   @default("/company-logo.png")
-  poTerms     String?  @default("1. Barang yang dikirim harus sesuai spesifikasi Part Number pada PO.\n2. Cantumkan Nomor PO pada Surat Jalan dan Invoice.\n3. Barang rusak/tidak sesuai akan dikembalikan atas biaya vendor.")
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default("default")
+  companyName      String   @default("PT HARAPAN MITRA LESTARI")
+  tagline          String?  @default("Plant Maintenance & Supply Chain Management")
+  address          String?  @default("Alamat Site / Kantor belum diatur")
+  phone            String?
+  email            String?
+  logoUrl          String   @default("/company-logo.png")
+  poTerms          String?  @default("1. Barang yang dikirim harus sesuai spesifikasi Part Number pada PO.\n2. Cantumkan Nomor PO pada Surat Jalan dan Invoice.\n3. Barang rusak/tidak sesuai akan dikembalikan atas biaya vendor.")
+  appBaseUrl       String?  @default("https://scm.hml.my.id")
+  n8nWebhookUrl    String?
+  n8nWebhookSecret String?
+  updatedAt        DateTime @updatedAt
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  name         String
+  email        String?
+  passwordHash String
+  role         UserRole      @default(MECHANIC_OPERATOR)
+  vendorId     String?
+  vendor       Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  sessions     UserSession[]
+
+  @@index([role])
+  @@index([vendorId])
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

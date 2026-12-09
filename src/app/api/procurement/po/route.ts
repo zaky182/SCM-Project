@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateDocNumber } from "@/lib/doc-number";
+import { getWebhookConfig, sendN8nNotification } from "@/lib/notify";
 import { handleApiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -90,8 +91,8 @@ export async function POST(request: NextRequest) {
           },
         },
         include: {
-          vendor: { select: { name: true } },
-          items: { include: { part: { select: { partNumber: true, name: true } } } },
+          vendor: { select: { name: true, contactPerson: true, phone: true, email: true } },
+          items: { include: { part: { select: { partNumber: true, name: true, uom: true } } } },
         },
       });
 
@@ -104,6 +105,35 @@ export async function POST(request: NextRequest) {
 
       return po;
     });
+
+    const cfg = await getWebhookConfig();
+    if (cfg.webhookUrl) {
+      const poUrl = `${cfg.appBaseUrl}/print/po/${created.id}`;
+      const etaText = created.etaDate
+        ? new Date(created.etaDate).toLocaleDateString("id-ID")
+        : "-";
+      const itemLines = created.items
+        .map((it) => `- ${it.part.partNumber} (${it.part.name}): ${it.qtyOrdered} ${it.part.uom}`)
+        .join("\n");
+
+      await sendN8nNotification({
+        event: "PO_ISSUED",
+        recipient: {
+          name: created.vendor.name,
+          contactPerson: created.vendor.contactPerson,
+          phone: created.vendor.phone,
+          email: created.vendor.email,
+        },
+        subject: `[PO] Purchase Order ${created.poNumber} - ${cfg.companyName}`,
+        whatsappText: `*PURCHASE ORDER DITERBITKAN*\n${cfg.companyName}\n\nYth. ${created.vendor.name},\nPO resmi *${created.poNumber}* telah diterbitkan:\n\n${itemLines}\n\nTarget ETA: ${etaText}\nUnduh / Cetak PO di Vendor Portal:\n${poUrl}`,
+        data: {
+          poId: created.id,
+          poNumber: created.poNumber,
+          etaDate: created.etaDate,
+          poUrl,
+        },
+      });
+    }
 
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {

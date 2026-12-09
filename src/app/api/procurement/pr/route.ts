@@ -32,8 +32,24 @@ export async function GET() {
             part: { select: { id: true, partNumber: true, name: true, uom: true } },
           },
         },
-        rfqQuotes: {
+        invitations: {
           include: {
+            vendor: { select: { id: true, code: true, name: true } },
+          },
+          orderBy: { invitedAt: "desc" },
+        },
+        rfqQuotes: {
+          select: {
+            id: true,
+            quotedPrice: true,
+            leadTimeDays: true,
+            warrantyNotes: true,
+            fileName: true,
+            fileSize: true,
+            submittedBy: true,
+            isSelected: true,
+            quotedAt: true,
+            updatedAt: true,
             vendor: { select: { id: true, code: true, name: true } },
           },
           orderBy: { quotedAt: "desc" },

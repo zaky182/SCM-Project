@@ -15,6 +15,9 @@ const DEFAULT_PROFILE = {
   logoUrl: "/company-logo.png",
   poTerms:
     "1. Barang yang dikirim harus sesuai spesifikasi Part Number pada PO.\n2. Cantumkan Nomor PO pada Surat Jalan dan Invoice.\n3. Barang rusak atau tidak sesuai akan dikembalikan atas biaya vendor.",
+  appBaseUrl: "https://scm.hml.my.id",
+  n8nWebhookUrl: "",
+  n8nWebhookSecret: "",
 };
 
 const updateSchema = z.object({
@@ -25,6 +28,9 @@ const updateSchema = z.object({
   email: z.string().trim().optional().nullable(),
   logoUrl: z.string().trim().min(1).default("/company-logo.png"),
   poTerms: z.string().trim().optional().nullable(),
+  appBaseUrl: z.string().trim().optional().nullable(),
+  n8nWebhookUrl: z.string().trim().optional().nullable(),
+  n8nWebhookSecret: z.string().trim().optional().nullable(),
 });
 
 export async function GET() {
@@ -43,26 +49,25 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const parsed = updateSchema.parse(body);
 
+    const payload = {
+      companyName: parsed.companyName,
+      tagline: parsed.tagline || null,
+      address: parsed.address || null,
+      phone: parsed.phone || null,
+      email: parsed.email || null,
+      logoUrl: parsed.logoUrl || "/company-logo.png",
+      poTerms: parsed.poTerms || null,
+      appBaseUrl: parsed.appBaseUrl || "https://scm.hml.my.id",
+      n8nWebhookUrl: parsed.n8nWebhookUrl || null,
+      n8nWebhookSecret: parsed.n8nWebhookSecret || null,
+    };
+
     const saved = await prisma.companyProfile.upsert({
       where: { id: "default" },
-      update: {
-        companyName: parsed.companyName,
-        tagline: parsed.tagline || null,
-        address: parsed.address || null,
-        phone: parsed.phone || null,
-        email: parsed.email || null,
-        logoUrl: parsed.logoUrl || "/company-logo.png",
-        poTerms: parsed.poTerms || null,
-      },
+      update: payload,
       create: {
         id: "default",
-        companyName: parsed.companyName,
-        tagline: parsed.tagline || null,
-        address: parsed.address || null,
-        phone: parsed.phone || null,
-        email: parsed.email || null,
-        logoUrl: parsed.logoUrl || "/company-logo.png",
-        poTerms: parsed.poTerms || null,
+        ...payload,
       },
     });
 

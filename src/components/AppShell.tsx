@@ -1,13 +1,32 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+
+type UserRole =
+  | "ADMIN"
+  | "PLANT_MANAGER"
+  | "PLANT_PLANNER"
+  | "MECHANIC_OPERATOR"
+  | "SCM_MANAGER"
+  | "PURCHASING"
+  | "WAREHOUSE"
+  | "VENDOR";
+
+interface SessionUser {
+  id: string;
+  username: string;
+  name: string;
+  role: UserRole;
+  vendorId: string | null;
+  vendorName: string | null;
+}
 
 interface NavItem {
   href: string;
   label: string;
-  shortLabel: string;
+  roles: UserRole[];
   icon: React.ReactNode;
 }
 
@@ -16,14 +35,63 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const ROLE_TEXT: Record<UserRole, string> = {
+  ADMIN: "Administrator",
+  PLANT_MANAGER: "Plant Manager",
+  PLANT_PLANNER: "Plant Planner",
+  MECHANIC_OPERATOR: "Mekanik / Operator",
+  SCM_MANAGER: "SCM Manager",
+  PURCHASING: "Purchasing",
+  WAREHOUSE: "Warehouse",
+  VENDOR: "Vendor Portal",
+};
+
+const ALL_INTERNAL: UserRole[] = [
+  "ADMIN",
+  "PLANT_MANAGER",
+  "PLANT_PLANNER",
+  "MECHANIC_OPERATOR",
+  "SCM_MANAGER",
+  "PURCHASING",
+  "WAREHOUSE",
+];
+
 const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "Vendor Portal",
+    items: [
+      {
+        href: "/vendor-portal",
+        label: "Permintaan Quotation (RFQ)",
+        roles: ["VENDOR"],
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M5 3.5h10a1.5 1.5 0 0 1 1.5 1.5v11.5A1.5 1.5 0 0 1 15 18H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5Z" />
+            <path d="M7 8h6M7 11.5h6M7 15h3.5" />
+          </svg>
+        ),
+      },
+      {
+        href: "/vendor-portal/pos",
+        label: "Purchase Order Saya",
+        roles: ["VENDOR"],
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <path d="M3 4h2.5l1.5 8.5h8.5L17 6.5H6" />
+            <circle cx="8" cy="15.5" r="1.25" />
+            <circle cx="14.5" cy="15.5" r="1.25" />
+          </svg>
+        ),
+      },
+    ],
+  },
   {
     title: "Operasional",
     items: [
       {
         href: "/",
         label: "Control Tower",
-        shortLabel: "CT",
+        roles: ALL_INTERNAL,
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1" />
@@ -36,7 +104,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/kpi",
         label: "Dashboard KPI & Ekspor",
-        shortLabel: "KPI",
+        roles: ["ADMIN", "PLANT_MANAGER", "SCM_MANAGER"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M3 16.5h14M5.5 16.5V11M10 16.5V6.5M14.5 16.5V9" />
@@ -51,7 +119,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/units",
         label: "Master Unit & HM",
-        shortLabel: "UN",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER", "MECHANIC_OPERATOR"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M2.5 12.5h11v-5h-7l-4 5Z" />
@@ -64,7 +132,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/work-orders",
         label: "Work Order & MR",
-        shortLabel: "WO",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER", "MECHANIC_OPERATOR", "SCM_MANAGER", "WAREHOUSE"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M5 3.5h10a1.5 1.5 0 0 1 1.5 1.5v11.5A1.5 1.5 0 0 1 15 18H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5Z" />
@@ -75,7 +143,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/p2h",
         label: "P2H & Backlog",
-        shortLabel: "P2H",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER", "MECHANIC_OPERATOR"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M4 5.5 6 7.5 9.5 4M11.5 6H17M4 11l2 2 3.5-3.5M11.5 11.5H17M4 16h13" />
@@ -85,7 +153,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/pm",
         label: "Jadwal PM & Part Kit",
-        shortLabel: "PM",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <rect x="3" y="4.5" width="14" height="12.5" rx="1.5" />
@@ -96,7 +164,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/assets",
         label: "Komponen & Tyre",
-        shortLabel: "KT",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <circle cx="10" cy="10" r="6.5" />
@@ -108,7 +176,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/plant/fuel",
         label: "Fuel & Lubricant",
-        shortLabel: "FL",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER", "MECHANIC_OPERATOR"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M4 16.5h9V4.5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12Z" />
@@ -124,7 +192,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/scm/parts",
         label: "Katalog Part & Bin",
-        shortLabel: "PT",
+        roles: ["ADMIN", "PLANT_MANAGER", "PLANT_PLANNER", "SCM_MANAGER", "PURCHASING", "WAREHOUSE"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M10 2.5 17 6v8l-7 3.5L3 14V6l7-3.5Z" />
@@ -135,7 +203,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/scm/procurement",
         label: "Procurement (PR/PO)",
-        shortLabel: "PO",
+        roles: ["ADMIN", "SCM_MANAGER", "PURCHASING"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M3 4h2.5l1.5 8.5h8.5L17 6.5H6" />
@@ -147,7 +215,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/scm/warehouse",
         label: "Gudang (GR / GI / Retur)",
-        shortLabel: "WH",
+        roles: ["ADMIN", "SCM_MANAGER", "WAREHOUSE"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M3 7.5 10 3l7 4.5v9H3v-9Z" />
@@ -158,7 +226,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/scm/core-returns",
         label: "Core / Scrap Return",
-        shortLabel: "CR",
+        roles: ["ADMIN", "PLANT_MANAGER", "SCM_MANAGER", "WAREHOUSE"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M4 10a6 6 0 0 1 10.2-4.2L16 7.5" />
@@ -170,7 +238,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/scm/ledger",
         label: "Kartu Stok",
-        shortLabel: "KS",
+        roles: ["ADMIN", "SCM_MANAGER", "PURCHASING", "WAREHOUSE"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M4 5h12M4 10h12M4 15h8" />
@@ -184,9 +252,20 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Pengaturan",
     items: [
       {
+        href: "/settings/users",
+        label: "Manajemen User & Role",
+        roles: ["ADMIN"],
+        icon: (
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
+            <circle cx="8" cy="7" r="3" />
+            <path d="M2.5 16.5a5.5 5.5 0 0 1 11 0M14 9.5a2.5 2.5 0 1 0 0-5M17.5 16.5a4 4 0 0 0-3-3.8" />
+          </svg>
+        ),
+      },
+      {
         href: "/settings/company",
         label: "Kop Surat & Logo",
-        shortLabel: "KP",
+        roles: ["ADMIN"],
         icon: (
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-5 w-5 shrink-0">
             <path d="M4 3.5h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
@@ -200,13 +279,43 @@ const NAV_GROUPS: NavGroup[] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  const isLoginPage = pathname === "/login";
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (isLoginPage) return;
+    let active = true;
+    fetch("/api/auth/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        if (!json.user) {
+          router.replace("/login");
+          return;
+        }
+        setUser(json.user);
+        if (
+          json.user.role === "VENDOR" &&
+          !pathname.startsWith("/vendor-portal") &&
+          !pathname.startsWith("/print/po/")
+        ) {
+          router.replace("/vendor-portal");
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isLoginPage, pathname, router]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -220,8 +329,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
+  const visibleGroups = useMemo(() => {
+    if (!user) return [];
+    return NAV_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter((it) => it.roles.includes(user.role)),
+    })).filter((g) => g.items.length > 0);
+  }, [user]);
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    router.replace("/login");
+  }
+
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+    href === "/" || href === "/vendor-portal"
+      ? pathname === href
+      : pathname.startsWith(href);
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -258,12 +387,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
-        <span className="font-mono text-xs text-[#a5b0bd]">SINGLE-SITE</span>
       </header>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigasi utama">
+        <div className="fixed inset-0 z-50 flex md:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Navigasi utama">
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => {
@@ -305,7 +433,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-4">
-              {NAV_GROUPS.map((group) => (
+              {visibleGroups.map((group) => (
                 <div key={group.title} className="mb-5">
                   <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#8c98a6]">
                     {group.title}
@@ -340,6 +468,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               ))}
             </div>
+            {user && (
+              <div className="border-t border-[#2c3540] p-3 text-xs">
+                <div className="font-semibold text-white">{user.name}</div>
+                <div className="text-[#a5b0bd]">
+                  {ROLE_TEXT[user.role]}
+                  {user.vendorName ? ` (${user.vendorName})` : ""}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="mt-2 min-h-10 w-full rounded border border-[#4b5563] text-xs font-semibold text-white hover:bg-[#27303a]"
+                >
+                  Keluar (Logout)
+                </button>
+              </div>
+            )}
           </nav>
         </div>
       )}
@@ -396,7 +540,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2.5 py-4">
-          {NAV_GROUPS.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.title} className="mb-5">
               {!collapsed ? (
                 <div className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#8c98a6]">
@@ -440,14 +584,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
-        <div className="border-t border-[#2c3540] px-3.5 py-3 text-xs text-[#8c98a6]">
-          {!collapsed ? (
+        <div className="border-t border-[#2c3540] px-3 py-3 text-xs text-[#8c98a6]">
+          {!collapsed && user ? (
             <div>
-              <div className="font-mono text-[11px] text-[#cbd2d9]">PT HARAPAN MITRA LESTARI</div>
-              <div>Plant Maintenance + SCM</div>
+              <div className="truncate font-semibold text-white">{user.name}</div>
+              <div className="truncate text-[11px] text-[#a5b0bd]">
+                {ROLE_TEXT[user.role]}
+                {user.vendorName ? ` | ${user.vendorName}` : ""}
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-2.5 min-h-9 w-full rounded border border-[#3c4856] px-2 text-xs font-semibold text-[#e5e7eb] hover:bg-[#27303a]"
+              >
+                Keluar (Logout)
+              </button>
             </div>
           ) : (
-            <div className="text-center font-mono text-[10px] text-[#cbd2d9]">HML</div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Keluar (Logout)"
+              aria-label="Keluar (Logout)"
+              className="mx-auto flex h-9 w-9 items-center justify-center rounded border border-[#3c4856] text-[10px] font-mono text-[#cbd2d9] hover:bg-[#27303a]"
+            >
+              OUT
+            </button>
           )}
         </div>
       </aside>

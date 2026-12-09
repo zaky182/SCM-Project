@@ -41,11 +41,19 @@ interface PrRow {
     qtyRequested: number;
     part: { id: string; partNumber: string; name: string; uom: string };
   }>;
+  invitations?: Array<{
+    id: string;
+    deadlineAt: string | null;
+    vendor: { id: string; code: string; name: string };
+  }>;
   rfqQuotes: Array<{
     id: string;
     quotedPrice: string | null;
     leadTimeDays: number;
     warrantyNotes: string | null;
+    fileName?: string | null;
+    fileSize?: number | null;
+    submittedBy?: string | null;
     isSelected: boolean;
     vendor: { id: string; code: string; name: string };
   }>;
@@ -92,6 +100,9 @@ export default function ProcurementPage() {
   });
 
   const [rfqTarget, setRfqTarget] = useState<PrRow | null>(null);
+  const [inviteTarget, setInviteTarget] = useState<PrRow | null>(null);
+  const [inviteVendorIds, setInviteVendorIds] = useState<string[]>([]);
+  const [inviteDeadline, setInviteDeadline] = useState("");
   const [rfqForm, setRfqForm] = useState({
     vendorId: "",
     quotedPrice: "",
@@ -151,16 +162,17 @@ export default function ProcurementPage() {
   }, [loadAll]);
 
   useEffect(() => {
-    if (!rfqTarget && !poTargetPr) return;
+    if (!rfqTarget && !poTargetPr && !inviteTarget) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setRfqTarget(null);
         setPoTargetPr(null);
+        setInviteTarget(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rfqTarget, poTargetPr]);
+  }, [rfqTarget, poTargetPr, inviteTarget]);
 
   async function handleCreatePr(e: React.FormEvent) {
     e.preventDefault();
@@ -207,6 +219,41 @@ export default function ProcurementPage() {
       await loadAll();
     } catch (err) {
       setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal memproses PR." });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleInviteVendors(e: React.FormEvent) {
+    e.preventDefault();
+    if (!inviteTarget) return;
+    if (inviteVendorIds.length === 0) {
+      setFeedback({ type: "err", text: "Pilih minimal 1 vendor untuk diundang." });
+      return;
+    }
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/procurement/pr/${inviteTarget.id}/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vendorIds: inviteVendorIds,
+          deadlineAt: inviteDeadline || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal mengundang vendor.");
+      setInviteTarget(null);
+      setInviteVendorIds([]);
+      setInviteDeadline("");
+      setFeedback({
+        type: "ok",
+        text: `Undangan RFQ untuk ${inviteTarget.prNumber} terkirim ke ${inviteVendorIds.length} vendor di Vendor Portal.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "err", text: err instanceof Error ? err.message : "Gagal mengundang vendor." });
     } finally {
       setSubmitting(false);
     }
@@ -446,10 +493,21 @@ export default function ProcurementPage() {
                         <>
                           <button
                             type="button"
+                            onClick={() => {
+                              setInviteTarget(pr);
+                              setInviteVendorIds((pr.invitations ?? []).map((inv) => inv.vendor.id));
+                              setInviteDeadline("");
+                            }}
+                            className="min-h-10 rounded bg-[#1c2229] px-3 text-xs font-semibold text-white hover:bg-[#27303a]"
+                          >
+                            Undang Vendor (Portal RFQ)
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setRfqTarget(pr)}
                             className="min-h-10 rounded border border-[#1c2229] px-3 text-xs font-semibold text-[#16191d] hover:bg-[#ebe9e2]"
                           >
-                            + Input Penawaran Vendor (RFQ)
+                            + Input Manual RFQ
                           </button>
                           <button
                             type="button"
@@ -470,6 +528,17 @@ export default function ProcurementPage() {
                       )}
                     </div>
                   </div>
+
+                  {pr.invitations && pr.invitations.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[#4f5663]">
+                      <span className="font-semibold">Diundang di Vendor Portal:</span>
+                      {pr.invitations.map((inv) => (
+                        <span key={inv.id} className="rounded border border-[#d8d5cc] bg-[#f9f8f5] px-2 py-0.5 font-medium text-[#16191d]">
+                          {inv.vendor.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {pr.rfqQuotes.length > 0 && (
                     <div className="mt-4 border-t border-[#ebe9e2] pt-3">
@@ -513,6 +582,16 @@ export default function ProcurementPage() {
                               {q.quotedPrice ? ` | Info Harga: ${q.quotedPrice}` : ""}
                             </div>
                             {q.warrantyNotes && <div className="mt-0.5 text-[#4f5663]">Garansi: {q.warrantyNotes}</div>}
+                            {q.fileName && (
+                              <div className="mt-2">
+                                <a
+                                  href={`/api/procurement/quotes/${q.id}/file`}
+                                  className="inline-flex min-h-8 items-center rounded border border-[#7a0000] bg-white px-2.5 text-[11px] font-semibold text-[#7a0000] hover:bg-[#fee2e2]"
+                                >
+                                  Unduh File: {q.fileName}
+                                </a>
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -643,6 +722,62 @@ export default function ProcurementPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Modal Undang Vendor ke Portal RFQ */}
+      {inviteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title">
+          <form onSubmit={handleInviteVendors} className="w-full max-w-md rounded border border-[#d8d5cc] bg-white p-5">
+            <h2 id="inv-modal-title" className="text-base font-bold text-[#16191d]">
+              Undang Vendor ke RFQ: <span className="font-mono">{inviteTarget.prNumber}</span>
+            </h2>
+            <p className="mt-1 text-xs text-[#4f5663]">
+              Hanya vendor yang dicentang yang dapat melihat permintaan quotation ini di Vendor Portal mereka (Blind RFQ).
+            </p>
+            <div className="mt-4 space-y-3">
+              <div className="max-h-52 space-y-1.5 overflow-y-auto rounded border border-[#d8d5cc] p-3">
+                {vendors.length === 0 ? (
+                  <div className="text-xs text-[#4f5663]">Belum ada vendor terdaftar di Master Vendor.</div>
+                ) : (
+                  vendors.map((v) => {
+                    const checked = inviteVendorIds.includes(v.id);
+                    return (
+                      <label key={v.id} className="flex items-center gap-2 text-xs font-medium text-[#16191d]">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) setInviteVendorIds((prev) => [...prev, v.id]);
+                            else setInviteVendorIds((prev) => prev.filter((id) => id !== v.id));
+                          }}
+                          className="h-4 w-4"
+                        />
+                        <span>{v.name}</span>
+                        <span className="font-mono text-[11px] text-[#4f5663]">({v.code})</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+              <div>
+                <label htmlFor="inv-dl" className="mb-1 block text-xs font-semibold">Batas Waktu Penawaran (Opsional)</label>
+                <input
+                  id="inv-dl"
+                  type="date"
+                  value={inviteDeadline}
+                  onChange={(e) => setInviteDeadline(e.target.value)}
+                  className="min-h-11 w-full rounded border border-[#d8d5cc] px-3 font-mono text-sm"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setInviteTarget(null)} className="min-h-11 rounded border border-[#d8d5cc] px-4 text-sm">Batal</button>
+              <button type="submit" disabled={submitting} className="min-h-11 rounded bg-[#d97706] px-4 text-sm font-semibold text-white">
+                {submitting ? "Mengirim..." : "Kirim Undangan RFQ"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
